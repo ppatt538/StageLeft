@@ -1,12 +1,19 @@
-/**
- * Search answers are read-only. Keep this boundary independent of the model so
- * a malformed reply or service outage cannot turn a lookup into a saved card.
- */
 export interface StageleftAIReply {
   message: string;
   ops: unknown[];
   webSearch: boolean;
 }
+
+export type SearchNoteOperation = {
+  op: "create";
+  type: "note";
+  title: string;
+  bucket: "today";
+  priority: 0;
+  tags: string[];
+  notes: string;
+  payload: Record<string, never>;
+};
 
 export function getSearchTimeContext(now: Date, requestedTimeZone?: string) {
   let timeZone = "UTC";
@@ -53,6 +60,21 @@ export function isLikelyLiveSearchRequest(message: string): boolean {
   // Requests about the user's desk belong to the card-aware assistant.
   if (/\b(?:cards?|notes?|checklists?|reminders?|tasks?|desk)\b/i.test(message)) return false;
   return /\b(search|look\s*up|showtimes?|movie\s+times|tonight|today|current|currently|latest|recent|weather|forecast|open\s+now|hours|availability|stock\s+price|breaking\s+news)\b/i.test(message);
+}
+
+export function makeSearchNoteOperation(message: string, notes: string): SearchNoteOperation {
+  const request = message.trim().replace(/\s+/g, " ").replace(/[?.!]+$/, "");
+  const title = `Web search: ${request || "Search results"}`.slice(0, 500);
+  return {
+    op: "create",
+    type: "note",
+    title,
+    bucket: "today",
+    priority: 0,
+    tags: ["web-search"],
+    notes: notes.slice(0, 200_000),
+    payload: {},
+  };
 }
 
 export function parseStageleftAIReply(value: unknown): StageleftAIReply {
@@ -140,7 +162,13 @@ export async function resolveStageleftReply(
   }
   if (!reply.webSearch) return reply;
   try {
-    return { message: formatSourcedSearchAnswer(await search()) ?? SEARCH_UNVERIFIED, ops: [], webSearch: true };
+    const results = formatSourcedSearchAnswer(await search());
+    if (!results) return { message: SEARCH_UNVERIFIED, ops: [], webSearch: true };
+    return {
+      message: "I saved the sourced search results to a new note card.",
+      ops: [makeSearchNoteOperation(message, results)],
+      webSearch: true,
+    };
   } catch (error) {
     onFailure("search", error);
     return { message: SEARCH_FAILURE, ops: [], webSearch: true };
