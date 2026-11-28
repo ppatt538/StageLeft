@@ -1,0 +1,473 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+security:
+  - BrowserSession: []
+  - AgentToken: []
+tags:
+  - name: health
+    description: Health operations
+  - name: stageleft
+    description: Personal Stage Left desk
+paths:
+  /stageleft/session:
+    get:
+      security: []
+      operationId: getStageleftSession
+      tags: [stageleft]
+      responses:
+        "200":
+          description: Session and setup status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskSession" }
+  /stageleft/login:
+    post:
+      security: []
+      operationId: loginStageleft
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskCredentials" }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskSession" }
+  /stageleft/setup:
+    post:
+      security: []
+      operationId: setupStageleft
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskCredentials" }
+      responses:
+        "200":
+          description: Preview access initialized from a user-supplied token and signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskSession" }
+  /stageleft/setup/generate:
+    post:
+      security: []
+      operationId: generateStageleftAccess
+      tags: [stageleft]
+      responses:
+        "200":
+          description: One-time preview token generated; save it before leaving this screen.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeneratedDeskSession" }
+  /stageleft/logout:
+    post:
+      security:
+        - BrowserSession: []
+      operationId: logoutStageleft
+      tags: [stageleft]
+      responses:
+        "204": { description: Signed out }
+  /stageleft/settings:
+    get:
+      operationId: getStageleftSettings
+      tags: [stageleft]
+      responses:
+        "200":
+          description: Current prompt and the built-in default.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskSettings" }
+    put:
+      operationId: updateStageleftSettings
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskSettingsUpdate" }
+      responses:
+        "200":
+          description: Saved prompt settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskSettings" }
+  /stageleft/objects:
+    get:
+      operationId: listDeskObjects
+      tags: [stageleft]
+      parameters:
+        - { name: bucket, in: query, schema: { type: string, enum: [today, week, archive, all] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 1000 } }
+      responses:
+        "200":
+          description: Desk cards
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DeskObject" } }
+    post:
+      operationId: createDeskObject
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskObjectInput" }
+      responses:
+        "201":
+          description: Card created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskObject" }
+  /stageleft/objects/reorder-today:
+    put:
+      operationId: reorderDeskObjects
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskOrder" }
+      responses:
+        "200":
+          description: Ordered cards
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DeskObject" } }
+  /stageleft/objects/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getDeskObject
+      tags: [stageleft]
+      responses:
+        "200":
+          description: Card
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskObject" }
+    patch:
+      operationId: updateDeskObject
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskObjectUpdate" }
+      responses:
+        "200":
+          description: Updated card
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskObject" }
+    delete:
+      operationId: deleteDeskObject
+      tags: [stageleft]
+      responses:
+        "200":
+          description: Discarded card
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskObject" }
+  /stageleft/chat:
+    post:
+      operationId: sendDeskChat
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskChatInput" }
+      responses:
+        "200":
+          description: Assistant response and changed cards
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskChatResult" }
+  /stageleft/messages:
+    get:
+      operationId: listDeskMessages
+      tags: [stageleft]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Conversation
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DeskMessage" } }
+  /stageleft/undo/{messageId}:
+    post:
+      operationId: undoDeskChat
+      tags: [stageleft]
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Reversed changes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, reversed]
+                properties:
+                  ok: { type: boolean }
+                  reversed: { type: integer }
+  /stageleft/upload:
+    post:
+      operationId: uploadDeskImage
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/DeskUploadInput" }
+      responses:
+        "200":
+          description: Uploaded image metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskMedia" }
+  /stageleft/uploads/{filename}:
+    get:
+      operationId: getDeskImage
+      tags: [stageleft]
+      parameters:
+        - { name: filename, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Protected image
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+  /stageleft/tokens:
+    get:
+      security:
+        - BrowserSession: []
+      operationId: listDeskTokens
+      tags: [stageleft]
+      responses:
+        "200":
+          description: API tokens without secrets
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/DeskToken" } }
+    post:
+      operationId: createDeskToken
+      security:
+        - BrowserSession: []
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeskTokenInput" }
+      responses:
+        "201":
+          description: Token secret shown once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeskTokenSecret" }
+  /stageleft/tokens/{id}:
+    delete:
+      security:
+        - BrowserSession: []
+      operationId: revokeDeskToken
+      tags: [stageleft]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Token revoked }
+  /healthz:
+    get:
+      security: []
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  securitySchemes:
+    BrowserSession:
+      type: apiKey
+      in: cookie
+      name: __Host-stageleft_session
+      description: Opaque seven-day HttpOnly Secure browser session issued after access-token sign-in.
+    AgentToken:
+      type: http
+      scheme: bearer
+      description: Separately issued scoped API token. Cannot manage credentials.
+  schemas:
+    DeskSession:
+      type: object
+      required: [authenticated, configured, authMode, aiConfigured]
+      properties:
+        authenticated: { type: boolean }
+        configured: { type: boolean }
+        authMode: { type: string }
+        aiConfigured: { type: boolean }
+    GeneratedDeskSession:
+      allOf:
+        - { $ref: "#/components/schemas/DeskSession" }
+        - type: object
+          required: [accessToken]
+          properties:
+            accessToken: { type: string, minLength: 43, maxLength: 43 }
+    DeskSettings:
+      type: object
+      required: [systemPrompt, defaultSystemPrompt, customized]
+      properties:
+        systemPrompt: { type: string }
+        defaultSystemPrompt: { type: string }
+        customized: { type: boolean }
+    DeskSettingsUpdate:
+      type: object
+      required: [systemPrompt]
+      properties:
+        systemPrompt:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 20000
+    DeskCredentials:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: VPS-generated owner access token. The field name is retained for client compatibility.
+    DeskObjectInput:
+      type: object
+      required: [title, type]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        type: { type: string, enum: [checklist, note, reminder, event, link, media, poster] }
+        bucket: { type: string, enum: [today, week, archive] }
+        priority: { type: integer, minimum: 0, maximum: 1 }
+        tags: { type: array, items: { type: string } }
+        notes: { type: [string, "null"], maxLength: 200000 }
+        payload: { type: object, additionalProperties: true }
+    DeskObjectUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        bucket: { type: string, enum: [today, week, archive] }
+        status: { type: string, enum: [active, done, snoozed, discarded] }
+        priority: { type: integer, minimum: 0, maximum: 1 }
+        pinned: { type: boolean }
+        tags: { type: array, items: { type: string } }
+        notes: { type: [string, "null"], maxLength: 200000 }
+        payload: { type: object, additionalProperties: true }
+        snooze_until: { type: [string, "null"] }
+    DeskObject:
+      allOf:
+        - { $ref: "#/components/schemas/DeskObjectInput" }
+        - type: object
+          required: [id, bucket, status, priority, tags, payload, source, search_text, links, created_at, updated_at, last_touched_at]
+          properties:
+            id: { type: string }
+            bucket: { type: string }
+            status: { type: string }
+            priority: { type: integer }
+            sort_order: { type: [integer, "null"] }
+            tags: { type: array, items: { type: string } }
+            payload: { type: object, additionalProperties: true }
+            source: { type: object, additionalProperties: true }
+            layout: { type: [object, "null"], additionalProperties: true }
+            ai: { type: [object, "null"], additionalProperties: true }
+            links: { type: array, items: { type: object, additionalProperties: true } }
+            search_text: { type: string }
+            snooze_until: { type: [string, "null"] }
+            completed_at: { type: [string, "null"] }
+            created_at: { type: string }
+            updated_at: { type: string }
+            last_touched_at: { type: string }
+    DeskOrder:
+      type: object
+      required: [ids]
+      properties:
+        ids: { type: array, maxItems: 10000, items: { type: string } }
+    DeskChatInput:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 32000 }
+        mediaIds: { type: array, maxItems: 20, items: { type: string } }
+        timeZone: { type: string, maxLength: 100 }
+    DeskMessage:
+      type: object
+      required: [id, role, content, created_at]
+      properties:
+        id: { type: string }
+        role: { type: string }
+        content: { type: string }
+        created_at: { type: string }
+        meta: { type: object, additionalProperties: true }
+    DeskChatResult:
+      type: object
+      required: [message, objectsChanged, undoMessageId]
+      properties:
+        message: { $ref: "#/components/schemas/DeskMessage" }
+        objectsChanged: { type: array, items: { $ref: "#/components/schemas/DeskObject" } }
+        undoMessageId: { type: string }
+    DeskUploadInput:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+    DeskMedia:
+      type: object
+      required: [id, filename, url, mime]
+      properties:
+        id: { type: string }
+        filename: { type: string }
+        url: { type: string }
+        mime: { type: string }
+    DeskTokenInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        scopes: { type: string, enum: [read, "read,write"] }
+    DeskToken:
+      type: object
+      required: [id, name, scopes, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scopes: { type: string }
+        created_at: { type: string }
+        last_used_at: { type: [string, "null"] }
+    DeskTokenSecret:
+      allOf:
+        - { $ref: "#/components/schemas/DeskToken" }
+        - type: object
+          required: [token]
+          properties:
+            token: { type: string }
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
