@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   appendSearchResultsToNotes,
   enforceReplyIntent,
+  isExplicitWebSearchRequest,
   isExplicitSearchCardUpdate,
   makeSearchNoteOperation,
   resolveStageleftReply,
@@ -100,6 +101,10 @@ test("a search explicitly directed to an existing card preserves only its update
   );
   assert.deepEqual(reply.ops, [{ op: "update", id: "gift-card", notes: "" }]);
   assert.match(reply.searchResults ?? "", /https:\/\/example\.com\/gifts/);
+});
+
+test("a request to look up a personal note is not treated as a web search", () => {
+  assert.equal(isExplicitWebSearchRequest("Look up my note about Christmas gifts"), false);
 });
 
 test("search results append to existing card notes without replacing them", () => {

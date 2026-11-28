@@ -37,7 +37,12 @@ function requestCommand(message: string): string {
 }
 
 export function isExplicitWebSearchRequest(message: string): boolean {
-  return /\b(?:web\s+search|search\s+(?:the\s+web|online|for|about)|look\s*up)\b/i.test(requestCommand(message));
+  const command = requestCommand(message);
+  if (/\b(?:web\s+search|search\s+(?:the\s+web|online|for|about))\b/i.test(command)) return true;
+  if (!/\blook\s*up\b/i.test(command)) return false;
+  const targetsExistingCard = /\b(?:add|append|save|put|store|update)\b[\s\S]{0,160}\b(?:card|note|checklist|reminder|task|event)\b/i.test(command);
+  const looksLikeDeskLookup = /\b(?:my|our|this|that|the)\s+(?:cards?|notes?|checklists?|reminders?|tasks?|desk)\b/i.test(command);
+  return targetsExistingCard || !looksLikeDeskLookup;
 }
 
 export function isExplicitSearchCardUpdate(message: string): boolean {
