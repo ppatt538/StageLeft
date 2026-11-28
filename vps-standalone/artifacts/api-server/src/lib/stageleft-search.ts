@@ -2,6 +2,7 @@ export interface StageleftAIReply {
   message: string;
   ops: unknown[];
   webSearch: boolean;
+  searchResults?: string;
 }
 
 export type SearchNoteOperation = {
@@ -35,6 +36,15 @@ function requestCommand(message: string): string {
   return message.trim().replace(/^(?:(?:please|hey|stageleft)[,\s]+)*(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?/i, "");
 }
 
+export function isExplicitWebSearchRequest(message: string): boolean {
+  return /\b(?:web\s+search|search\s+(?:the\s+web|online|for|about)|look\s*up)\b/i.test(requestCommand(message));
+}
+
+export function isExplicitSearchCardUpdate(message: string): boolean {
+  return isExplicitWebSearchRequest(message)
+    && /\b(?:add|append|save|put|store|update)\b[\s\S]{0,160}\b(?:card|note|checklist|reminder|task|event)\b/i.test(message);
+}
+
 export function isExplicitCardAction(message: string): boolean {
   const command = requestCommand(message);
   if (/^(?:remind\s+me|save|capture|record|note|jot\s+down|remember|edit|delete|remove|archive|pin|unpin|move|mark|complete|finish|check\s+off)\b/i.test(command)) return true;
@@ -56,6 +66,7 @@ export function isLookupOnly(message: string): boolean {
 }
 
 export function isLikelyLiveSearchRequest(message: string): boolean {
+  if (isExplicitWebSearchRequest(message)) return true;
   if (!isLookupOnly(message)) return false;
   // Requests about the user's desk belong to the card-aware assistant.
   if (/\b(?:cards?|notes?|checklists?|reminders?|tasks?|desk)\b/i.test(message)) return false;
@@ -77,6 +88,11 @@ export function makeSearchNoteOperation(message: string, notes: string): SearchN
   };
 }
 
+export function appendSearchResultsToNotes(existingNotes: string | null, searchResults: string): string {
+  const existing = existingNotes?.trimEnd();
+  return existing ? `${existing}\n\n---\n\n${searchResults}` : searchResults;
+}
+
 export function parseStageleftAIReply(value: unknown): StageleftAIReply {
   if (!value || typeof value !== "object") throw new Error("Invalid assistant response");
   const reply = value as Record<string, unknown>;
@@ -87,16 +103,22 @@ export function parseStageleftAIReply(value: unknown): StageleftAIReply {
 }
 
 export function enforceReplyIntent(message: string, reply: StageleftAIReply): StageleftAIReply {
-  const webSearch = !isExplicitCardAction(message)
-    && (reply.webSearch || isLikelyLiveSearchRequest(message));
+  const explicitSearch = isExplicitWebSearchRequest(message);
+  const webSearch = explicitSearch || (!isExplicitCardAction(message)
+    && (reply.webSearch || isLikelyLiveSearchRequest(message)));
   const lookupOnly = isLookupOnly(message);
+  const searchUpdates = isExplicitSearchCardUpdate(message)
+    ? reply.ops.filter((op): op is { op: "update"; id: string } =>
+      !!op && typeof op === "object" && (op as Record<string, unknown>).op === "update"
+      && typeof (op as Record<string, unknown>).id === "string")
+    : [];
   return {
     ...reply,
     message: !webSearch && lookupOnly && reply.ops.length
       ? "No cards were changed. Ask me explicitly to save or edit a card if that is what you intended."
       : reply.message,
     webSearch,
-    ops: webSearch || lookupOnly ? [] : reply.ops,
+    ops: webSearch ? searchUpdates : lookupOnly ? [] : reply.ops,
   };
 }
 
@@ -164,10 +186,24 @@ export async function resolveStageleftReply(
   try {
     const results = formatSourcedSearchAnswer(await search());
     if (!results) return { message: SEARCH_UNVERIFIED, ops: [], webSearch: true };
+    const target = isExplicitSearchCardUpdate(message)
+      ? reply.ops.find((op): op is { op: "update"; id: string } =>
+        !!op && typeof op === "object" && (op as Record<string, unknown>).op === "update"
+        && typeof (op as Record<string, unknown>).id === "string")
+      : undefined;
+    if (target) {
+      return {
+        message: "I added the sourced search results to your existing card.",
+        ops: [{ op: "update", id: target.id, notes: "" }],
+        webSearch: true,
+        searchResults: results,
+      };
+    }
     return {
       message: "I saved the sourced search results to a new note card.",
       ops: [makeSearchNoteOperation(message, results)],
       webSearch: true,
+      searchResults: results,
     };
   } catch (error) {
     onFailure("search", error);

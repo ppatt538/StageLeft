@@ -27,7 +27,12 @@ import {
   validateTodayReorderIds,
 } from "./stageleft-reorder";
 import { lockTodayOrder, nextTodaySortOrder } from "./stageleft-ordering-db";
-import { getSearchTimeContext, resolveStageleftReply } from "../lib/stageleft-search";
+import {
+  appendSearchResultsToNotes,
+  getSearchTimeContext,
+  makeSearchNoteOperation,
+  resolveStageleftReply,
+} from "../lib/stageleft-search";
 import { getOpenAI, isAIConfigured, aiModel } from "../lib/ai";
 import {
   DEFAULT_SYSTEM_PROMPT, SYSTEM_PROMPT_GUARDRAILS,
@@ -587,6 +592,29 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
 
     // Post-process: fill imageUrl for media ops that left it null
     const ops = Array.isArray(aiResult.ops) ? (aiResult.ops as Op[]) : [];
+    if (aiResult.searchResults) {
+      const targetUpdate = ops.find((op): op is Extract<Op, { op: "update" }> =>
+        op.op === "update" && typeof op.id === "string" && !!op.id);
+      if (targetUpdate) {
+        const [existing] = await db.select({ notes: daydeskObjects.notes })
+          .from(daydeskObjects)
+          .where(and(eq(daydeskObjects.id, targetUpdate.id), ne(daydeskObjects.status, "discarded")));
+        const combinedNotes = existing
+          ? appendSearchResultsToNotes(existing.notes, aiResult.searchResults)
+          : null;
+        if (combinedNotes && combinedNotes.length <= 200_000) {
+          ops.splice(0, ops.length, { op: "update", id: targetUpdate.id, notes: combinedNotes });
+          aiResult.message = "I added the sourced search results to your existing card.";
+        } else {
+          ops.splice(0, ops.length, makeSearchNoteOperation(message, aiResult.searchResults));
+          aiResult.message = existing
+            ? "Your existing card is full, so I saved the sourced results to a new note card."
+            : "I couldn't find that card, so I saved the sourced results to a new note card.";
+        }
+      } else {
+        ops.splice(0, ops.length, makeSearchNoteOperation(message, aiResult.searchResults));
+      }
+    }
     if (firstMediaUrl) {
       for (const op of ops) {
         if (op.op === "create" && op.type === "media" && (op.payload as Record<string, unknown>).imageUrl == null) {

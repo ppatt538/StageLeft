@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  appendSearchResultsToNotes,
+  enforceReplyIntent,
+  isExplicitSearchCardUpdate,
   makeSearchNoteOperation,
   resolveStageleftReply,
   type SearchNoteOperation,
@@ -68,6 +71,43 @@ test("failed web searches do not create a card", async () => {
 
   assert.match(reply.message, /No cards were changed/);
   assert.deepEqual(reply.ops, []);
+});
+
+test("a search explicitly directed to an existing card preserves only its update", async () => {
+  const request = "Search for Christmas gifts and add the results to my Gift Ideas note";
+  assert.equal(isExplicitSearchCardUpdate(request), true);
+
+  const classified = enforceReplyIntent(request, {
+    message: "Searching.",
+    ops: [
+      { op: "update", id: "gift-card" },
+      { op: "delete", id: "other-card" },
+    ],
+    webSearch: false,
+  });
+  assert.equal(classified.webSearch, true);
+  assert.deepEqual(classified.ops, [{ op: "update", id: "gift-card" }]);
+
+  const reply = await resolveStageleftReply(
+    request,
+    async () => ({
+      message: "Searching.",
+      ops: [{ op: "update", id: "gift-card" }],
+      webSearch: false,
+    }),
+    async () => sourcedResults,
+    () => assert.fail("unexpected search failure"),
+  );
+  assert.deepEqual(reply.ops, [{ op: "update", id: "gift-card", notes: "" }]);
+  assert.match(reply.searchResults ?? "", /https:\/\/example\.com\/gifts/);
+});
+
+test("search results append to existing card notes without replacing them", () => {
+  assert.equal(
+    appendSearchResultsToNotes("Existing gift ideas", "New sourced results"),
+    "Existing gift ideas\n\n---\n\nNew sourced results",
+  );
+  assert.equal(appendSearchResultsToNotes(null, "New sourced results"), "New sourced results");
 });
 
 test("search note titles and notes are bounded before database validation", () => {
