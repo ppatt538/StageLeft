@@ -24,7 +24,7 @@ export function MarkdownNotesEditor({
 }: MarkdownNotesEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const selectionRef = useRef<Selection>({ start: value.length, end: value.length });
-  const [view, setView] = useState<'edit' | 'preview'>('edit');
+  const [view, setView] = useState<'edit' | 'preview'>('preview');
   const [inputError, setInputError] = useState('');
 
   const clamp = () => ({

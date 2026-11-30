@@ -19,7 +19,7 @@ import {
   daydeskUndoLog,
 } from "@workspace/db";
 import {
-  eq, ne, and, or, ilike, desc, asc, lt, inArray, sql,
+  eq, ne, and, or, ilike, desc, asc, lt, gte, lte, inArray, sql,
 } from "drizzle-orm";
 import {
   shouldAppendTodayOrder,
@@ -34,6 +34,10 @@ import {
   resolveStageleftReply,
 } from "../lib/stageleft-search";
 import { getOpenAI, isAIConfigured, aiModel } from "../lib/ai";
+import {
+  boundedDailyHistory, boundedCardContext, CONTEXT_LIMITS, currentMessageFits,
+  relevantCardTerms, contextAllowsOperations, snapshotStillMatches, type CardSnapshot,
+} from "../lib/stageleft-context";
 import {
   DEFAULT_SYSTEM_PROMPT, SYSTEM_PROMPT_GUARDRAILS,
   getStageleftSystemPrompt, saveStageleftSystemPrompt,
@@ -172,7 +176,11 @@ type Op =
   | { op: "delete"; id: string }
   | { op: "move";   id: string; bucket: string };
 
-async function applyOps(ops: Op[], messageId: string): Promise<ObjectRow[]> {
+class StaleCardContextError extends Error {}
+
+async function applyOps(
+  ops: Op[], messageId: string, expectedCards?: ReadonlyMap<string, CardSnapshot>,
+): Promise<ObjectRow[]> {
   if (ops.length > 50) throw new Error("Too many assistant operations");
   // Validate every operation before any write. Model output is untrusted input.
   for (const op of ops) {
@@ -194,6 +202,19 @@ async function applyOps(ops: Op[], messageId: string): Promise<ObjectRow[]> {
   const now = new Date().toISOString();
   return db.transaction(async (tx) => {
     await tx.execute(lockTodayOrder);
+    // Verify the entire operation batch before any write. Row locks keep a
+    // concurrent editor from changing content after this comparison.
+    if (expectedCards) {
+      const ids = [...new Set(ops.flatMap((op) => op.op === "create" ? [] : [op.id]))].sort();
+      for (const id of ids) {
+        const [actual] = await tx.select().from(daydeskObjects)
+          .where(eq(daydeskObjects.id, id)).for("update");
+        const expected = expectedCards.get(id);
+        if (!actual || !expected || !snapshotStillMatches(expected, actual)) {
+          throw new StaleCardContextError("Card context changed before save");
+        }
+      }
+    }
     const changed: ObjectRow[] = [];
     for (const op of ops) {
       if (op.op === "create") {
@@ -505,6 +526,10 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
     if (typeof message !== "string" || !message.trim() || message.length > 32_000) {
       res.status(400).json({ error: "message must contain between 1 and 32000 characters" }); return;
     }
+    if (!currentMessageFits(message)) {
+      res.status(413).json({ error: "This message is too large for the AI input budget (12000 UTF-8 bytes including JSON encoding). Please split it into shorter messages. Nothing was sent to the AI." });
+      return;
+    }
     if (mediaIds !== undefined && (!Array.isArray(mediaIds) || mediaIds.length > 20 ||
       mediaIds.some(id => typeof id !== "string" || id.length > 200))) {
       res.status(400).json({ error: "mediaIds must be an array of up to 20 IDs" }); return;
@@ -523,14 +548,23 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
     // Save user message
     await db.insert(daydeskMessages).values({ id: userMsgId, role: "user", content: message, created_at: now });
 
-    // Load last 10 messages for context
+    // Fetch a small recent window, then select only the user's current local
+    // day. 26 hours covers even a 25-hour daylight-saving day; no data is deleted.
     const history = await db
-      .select({ role: daydeskMessages.role, content: daydeskMessages.content })
+      .select({ id: daydeskMessages.id, role: daydeskMessages.role, content: daydeskMessages.content, created_at: daydeskMessages.created_at })
       .from(daydeskMessages)
+      .where(and(
+        ne(daydeskMessages.id, userMsgId),
+        gte(daydeskMessages.created_at, new Date(new Date(now).getTime() - 26 * 60 * 60 * 1000).toISOString()),
+        lte(daydeskMessages.created_at, now),
+      ))
       .orderBy(desc(daydeskMessages.created_at))
-      .limit(10);
-    const chatHistory = history.reverse();
+      .limit(CONTEXT_LIMITS.messages - 1);
+    const chatHistory = boundedDailyHistory(history,
+      { id: userMsgId, role: "user", content: message, created_at: now },
+      new Date(now), timeContext.timeZone);
     const activeSystemPrompt = await getStageleftSystemPrompt();
+    let completeCardContext = new Map<string, CardSnapshot>();
 
     const aiResult = await resolveStageleftReply(message, async () => {
       const openai = getOpenAI();
@@ -540,21 +574,19 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
           id: daydeskObjects.id, type: daydeskObjects.type, title: daydeskObjects.title,
           bucket: daydeskObjects.bucket, status: daydeskObjects.status,
           payload: daydeskObjects.payload, notes: daydeskObjects.notes,
+          updated_at: daydeskObjects.updated_at,
         })
         .from(daydeskObjects)
         .where(ne(daydeskObjects.status, "discarded"))
-        .orderBy(desc(daydeskObjects.updated_at))
-        .limit(30);
-
-      // Include payload in context but cap checklist items to 20 to keep tokens reasonable
-      const currentObjects = currentObjectsRaw.map((obj) => {
-        let parsedPayload: Record<string, unknown> = {};
-        try { parsedPayload = JSON.parse(obj.payload ?? "{}"); } catch { /* ignore */ }
-        if (obj.type === "checklist" && Array.isArray(parsedPayload.items)) {
-          parsedPayload = { ...parsedPayload, items: (parsedPayload.items as unknown[]).slice(0, 20) };
-        }
-        return { ...obj, payload: parsedPayload, notes: obj.notes ?? null };
-      });
+        .orderBy(
+          desc(or(eq(daydeskObjects.id, message.trim()),
+            ...relevantCardTerms(message).map((term) => ilike(daydeskObjects.title, `%${term}%`))) ?? sql`false`),
+          desc(daydeskObjects.updated_at),
+        )
+        .limit(CONTEXT_LIMITS.candidateCards);
+      const totalCards = await db.$count(daydeskObjects, ne(daydeskObjects.status, "discarded"));
+      const cardContext = boundedCardContext(currentObjectsRaw, message, totalCards);
+      completeCardContext = cardContext.complete;
 
       const mediaContext = mediaRows.length > 0
         ? `\nThe user has attached ${mediaRows.length} image(s). Their URLs: ${mediaRows.map((m) => m.url).join(", ")}. If creating a media card, set imageUrl to the first URL.`
@@ -566,7 +598,7 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
         messages: [
           { role: "system", content: activeSystemPrompt + SYSTEM_PROMPT_GUARDRAILS + mediaContext +
             `\nCurrent local date and time: ${timeContext.localDateTime} (${timeContext.timeZone}). This overrides any earlier date.` },
-          { role: "system", content: `Current cards on the user's desk (for reference by id if they want to update/delete/move):\n${JSON.stringify(currentObjects, null, 2)}` },
+          { role: "system", content: `Bounded current card context:\n${cardContext.text}` },
           ...chatHistory.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
         ],
         response_format: { type: "json_object" },
@@ -592,6 +624,12 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
 
     // Post-process: fill imageUrl for media ops that left it null
     const ops = Array.isArray(aiResult.ops) ? (aiResult.ops as Op[]) : [];
+    if (!contextAllowsOperations(ops, completeCardContext)) {
+      ops.splice(0);
+      aiResult.message = "No cards were changed. The target card wasn't fully available in this request's limited context. Open it to edit directly, or identify a smaller card explicitly.";
+      // Do not turn a blocked target update back into a write below.
+      aiResult.searchResults = undefined;
+    }
     if (aiResult.searchResults) {
       const targetUpdate = ops.find((op): op is Extract<Op, { op: "update" }> =>
         op.op === "update" && typeof op.id === "string" && !!op.id);
@@ -623,7 +661,13 @@ router.post("/stageleft/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
-    const changed = ops.length ? await applyOps(ops, userMsgId) : [];
+    let changed: ObjectRow[] = [];
+    try {
+      changed = ops.length ? await applyOps(ops, userMsgId, completeCardContext) : [];
+    } catch (error) {
+      if (!(error instanceof StaleCardContextError)) throw error;
+      aiResult.message = "No cards were changed because a card was edited while I was responding. Please try again using its latest contents.";
+    }
     const assistantMsgId = randomUUID();
     const assistantContent = (aiResult.message as string) ?? "Done.";
     const assistantCreatedAt = new Date().toISOString();

@@ -48,6 +48,33 @@ tokens cannot list, create or revoke credentials. Manage them from the owner's
 signed-in app. They are independent credentials: rotating the owner token
 does **not** revoke API tokens. Revoke any unwanted API tokens separately.
 
+## Daily AI context and cost limits
+
+Conversation history remains stored and readable. Only messages from the current
+local calendar day are reused as AI input. The browser supplies an IANA timezone;
+invalid or missing timezones use **UTC**, never the server's implicit timezone.
+A midnight reset changes context selection only; it does not delete anything.
+
+Both capture and web research reuse at most **10 messages including the current
+request**, with a **16,000-byte budget** for their serialized JSON (UTF-8).
+Older messages are omitted whole, not silently shortened. The current message is
+always retained in full; if its JSON-encoded message exceeds **12,000 bytes**, the
+server returns an explicit error before saving it or contacting the AI.
+
+Capture also sends a separately bounded **20,000-byte serialized card context**,
+with at most **30 cards**. It considers up to 100 candidates, preferring title
+matches to the request, then recent updates. Cards that cannot fit in full have
+their notes and payload omitted and are explicitly marked incomplete/read-only.
+AI updates, moves and deletions are accepted only for cards included in full;
+the server checks that those cards have not changed before applying the batch.
+Use the card editor directly for cards too large for AI context.
+
+These are **byte limits, not exact token counts**. System instructions (including
+your custom prompt), message framing, attachment URL context, provider-managed
+web-search context, and generated output are separate. Each AI call still permits
+up to 8,192 output tokens; a live search may use both a capture/classification call
+and a research call. No additional paid summarization calls are made.
+
 ## Build the release
 
 In the source repository with Node.js 22.13+ and pnpm installed:
@@ -176,6 +203,23 @@ Preview AI uses the configured managed AI connection. VPS AI uses the
 server's own key; Replit-only keys are not copied into the release.
 
 ## Data and operating limitations
+
+### Browser dictation
+
+Voice input uses the browser's built-in Speech Recognition API, when supported.
+Tap the microphone to start, and tap again to stop. Dictation attempts to wait
+about **five seconds after speech ends**; short browser-ended recognition sessions
+are restarted within that deadline, preserving accumulated text. No-speech
+restarts are bounded, and each recording has a five-minute safety limit.
+Stopping keeps the displayed final/interim words in the composer for review.
+Nothing is sent to Stage Left's AI until you explicitly press Send.
+
+Silence timing is best-effort: browsers control recognition events and may end
+sessions early or delay results, especially on mobile, in embedded previews,
+or in background tabs. Recognition may use the browser vendor's online speech
+service; this is not an offline recording/transcription implementation. Permission,
+network and audio-device errors stop recognition instead of silently retrying.
+Use typing if your browser does not support speech recognition.
 
 The PostgreSQL database and upload directory are persistent data. The release
 archive is code, not a data backup. Arrange independent VPS database and file

@@ -19,6 +19,7 @@ import { AgendaPanel, countOverdueAgendaItems } from './components/AgendaPanel';
 import { AgendaRibbon } from './components/AgendaRibbon';
 import { ObjectBucket, DaydeskObject } from './types';
 import { createKeyedQueue, diffUpdatePayload, toUpdatePayload } from './lib/card-update';
+import { deskListParams, deskResultGroups } from './lib/desk-search';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sun, CalendarDays, Archive as ArchiveIcon, AlertTriangle, RotateCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -96,7 +97,9 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
     { query: { queryKey: [...getListObjectsQueryKey({ bucket: 'all' })] } },
   );
 
-  const listParams = searchQuery ? { bucket: activeTab, q: searchQuery } : { bucket: activeTab };
+  const searchTerm = searchQuery.trim();
+  const isSearching = searchTerm.length > 0;
+  const listParams = deskListParams(activeTab, searchQuery);
   const { data: tabObjects = [], isLoading, isError: tabError, error: tabErrorObj, refetch: refetchTab, isFetching } = useListObjects(listParams, {
     query: { queryKey: [...getListObjectsQueryKey(listParams)] },
   });
@@ -173,6 +176,7 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
   }, []);
 
   const filteredCards = tabObjects as DaydeskObject[];
+  const resultGroups = deskResultGroups(filteredCards, activeTab, isSearching);
   const allObjectsTyped = allObjects as DaydeskObject[];
   const selectedCard =
     filteredCards.find((c) => c.id === selectedCardId) ??
@@ -205,6 +209,11 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
         />
 
         <div className="flex-1 px-4 md:px-6 py-4">
+          {isSearching && (
+            <p className="mb-4 text-sm text-muted-foreground" role="status" data-testid="search-scope">
+              {isLoading || isFetching ? 'Searching' : 'Search results'} across Today, Week, and Archive
+            </p>
+          )}
           {allError && !tabError && (
             <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive" data-testid="status-counts-error">
               Counts and agenda may be out of date. The server didn't answer.
@@ -222,12 +231,25 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
               onRetry={() => { void refetchTab(); }}
             />
           ) : filteredCards.length === 0 ? (
-            <BucketEmptyState bucket={activeTab} />
+            isSearching ? (
+              <div className="mt-20 text-center" data-testid="search-empty">
+                <h3 className="font-semibold text-lg mb-1.5">No matching cards</h3>
+                <p className="text-sm text-muted-foreground">No results for “{searchTerm}” in Today, Week, or Archive.</p>
+                <button onClick={() => setSearchQuery('')} className="mt-4 text-sm font-medium text-primary hover:underline">Clear search</button>
+              </div>
+            ) : <BucketEmptyState bucket={activeTab} />
           ) : (
             <>
+              {resultGroups.map(({ bucket, cards }) => (
+                <section key={bucket} className={isSearching ? 'mb-6' : undefined} aria-label={isSearching ? `${bucket === 'today' ? 'Today' : bucket === 'week' ? 'Week' : 'Archive'} search results` : undefined}>
+                  {isSearching && (
+                    <h2 className="mb-3 text-sm font-semibold">
+                      {bucket === 'today' ? 'Today' : bucket === 'week' ? 'Week' : 'Archive'} · {cards.length}
+                    </h2>
+                  )}
               <div className="hidden md:block">
                 <CardGrid
-                  cards={filteredCards}
+                  cards={cards}
                   onCardClick={(id) => setSelectedCardId(id)}
                   onUpdateCard={handleUpdateCard}
                   onCardAction={(cardId, action) => {
@@ -248,8 +270,8 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
               </div>
               <div className="block md:hidden">
                 <CardList
-                  cards={filteredCards}
-                   reorderEnabled={activeTab === 'today' && searchQuery.length === 0}
+                  cards={cards}
+                   reorderEnabled={activeTab === 'today' && !isSearching}
                    onReorder={async (ids) => (await reorderToday.mutateAsync(ids)) as unknown as DaydeskObject[]}
                   onUpdateCard={handleUpdateCard}
                   onMoveCard={(id, updates) => {
@@ -267,6 +289,8 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
                   onOpenCard={(card) => setSelectedCardId(card.id)}
                 />
               </div>
+                </section>
+              ))}
             </>
           )}
         </div>

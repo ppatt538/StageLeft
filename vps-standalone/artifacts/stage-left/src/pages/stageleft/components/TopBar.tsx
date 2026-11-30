@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, SearchIcon, X, Clock, Key, CalendarDays, Palette, Plus, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getNextTheme, getThemeLabel, type Theme } from '../hooks/use-theme';
@@ -22,7 +22,6 @@ export function TopBar({
 }: TopBarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
@@ -39,8 +38,7 @@ export function TopBar({
   }).format(currentTime);
 
   const handleChange = (value: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => onSearchChange(value), 200);
+    onSearchChange(value);
   };
 
   const handleClear = () => { onSearchChange(''); };
@@ -60,8 +58,9 @@ export function TopBar({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <input
               type="search"
-              placeholder="Search everything..."
-              defaultValue={searchQuery}
+              placeholder="Search all buckets..."
+              aria-label="Search all buckets"
+              value={searchQuery}
               onChange={(e) => handleChange(e.target.value)}
               className="w-full h-10 pl-9 pr-9 rounded-full bg-card/50 border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:bg-card transition-all placeholder:text-muted-foreground shadow-sm"
             />
@@ -85,8 +84,9 @@ export function TopBar({
                   <input
                     autoFocus
                     type="search"
-                    placeholder="Search..."
-                    defaultValue={searchQuery}
+                    placeholder="Search all buckets..."
+                    aria-label="Search all buckets"
+                    value={searchQuery}
                     onChange={(e) => handleChange(e.target.value)}
                     className="w-full h-9 pl-9 pr-4 rounded-full bg-card border border-border text-sm focus:outline-none focus:ring-1 focus:ring-primary/30"
                   />

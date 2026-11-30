@@ -3,6 +3,7 @@ import { Paperclip, ArrowUp, X, ImageIcon, Loader2, RotateCcw, Mic } from 'lucid
 import { useToast } from '@/hooks/use-toast';
 import { useSendChat, uploadDeskImage, undoDeskChat, errorMessage } from '../hooks/use-api';
 import { useSpeechRecognition } from '../hooks/use-speech-recognition';
+import { joinDictation } from '../lib/dictation';
 import { cn } from '@/lib/utils';
 
 interface UploadedFile {
@@ -36,19 +37,18 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speechPrefixRef = useRef('');
 
   const { toast } = useToast();
   const sendChat = useSendChat();
   const {
     supported: speechSupported, listening, transcript, interimTranscript,
-    start: startListening, stop: stopListening, error: speechError,
-  } = useSpeechRecognition();
-
-  useEffect(() => { if (transcript) setText(transcript); }, [transcript]);
+    start: startListening, stop: stopListening, cancel: cancelListening, error: speechError,
+  } = useSpeechRecognition((result) => setText(joinDictation(speechPrefixRef.current, result)));
 
   useEffect(() => {
     if (!speechError) return;
-    if (speechError === 'not-allowed') {
+    if (speechError === 'not-allowed' || speechError === 'service-not-allowed') {
       toast({ description: 'Microphone access denied. Check your browser settings.', variant: 'destructive', duration: 4000 });
     } else if (speechError !== 'no-speech' && speechError !== 'aborted') {
       toast({ description: 'Voice input stopped unexpectedly. Please try again.', variant: 'destructive', duration: 3000 });
@@ -66,7 +66,7 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
 
   const handleMicToggle = () => {
     if (listening) { stopListening(); }
-    else { setText(''); startListening(); }
+    else { speechPrefixRef.current = text; startListening(); }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -96,13 +96,15 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
   const removeAttachment = (id: string) => setAttachments((prev) => prev.filter((a) => a.id !== id));
 
   const effectiveText = listening
-    ? [transcript, interimTranscript].filter(Boolean).join(' ').trim() || text
+    ? joinDictation(speechPrefixRef.current, transcript, interimTranscript) || text
     : text;
   const canSend = aiConfigured && (effectiveText.trim().length > 0 || attachments.length > 0) && !sendChat.isPending && !uploading;
 
   const handleSend = () => {
     if (!canSend) return;
-    if (listening) stopListening();
+    // Capture the displayed draft explicitly; ignore any late browser result
+    // rather than repopulating the composer after it has been sent.
+    if (listening) cancelListening();
 
     const submittedText = effectiveText.trim() || (attachments.length > 0
       ? `Attach image: ${attachments.map((a) => a.filename).join(', ')}`
@@ -161,7 +163,7 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
   };
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (listening) stopListening();
+    if (listening) cancelListening();
     setText(e.target.value);
   };
 
@@ -178,7 +180,7 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
     handleFileChange({ target: fakeInput } as unknown as React.ChangeEvent<HTMLInputElement>);
   };
 
-  const composedSpeech = listening ? [transcript, interimTranscript].filter(Boolean).join(' ').trim() : '';
+  const composedSpeech = listening ? joinDictation(speechPrefixRef.current, transcript, interimTranscript) : '';
   const displayValue = listening ? composedSpeech || '' : text;
   const isShowingInterim = listening && !!interimTranscript;
   const placeholder = !aiConfigured ? 'AI capture unavailable. Use New card instead.' : listening ? 'Listening…' : attachments.length > 0 ? 'Add a note about this image...' : 'Tell StageLeft what to capture...';
@@ -271,7 +273,11 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
             {speechSupported && aiConfigured && (
               <button
                 onClick={handleMicToggle}
-                title={listening ? 'Stop recording' : 'Voice input'}
+                title={listening ? 'Stop dictation' : 'Voice input — tap to start'}
+                aria-label={listening ? 'Stop dictation' : 'Start dictation'}
+                aria-pressed={listening}
+                disabled={sendChat.isPending || uploading}
+                data-testid="button-dictation"
                 className={cn('p-3 rounded-full transition-colors flex-shrink-0',
                   listening ? 'text-red-500 hover:text-red-600 hover:bg-red-50' : 'text-muted-foreground hover:text-foreground hover:bg-black/5',
                 )}
@@ -315,6 +321,11 @@ export function ChatComposer({ onCardCreated, onSearchResult, aiConfigured = tru
             </button>
           </div>
         </div>
+        {listening && (
+          <p className="px-1 text-xs text-muted-foreground" role="status">
+            Listening — tap the microphone to stop. Stops after about 5 seconds of silence. Review text before sending.
+          </p>
+        )}
       </div>
     </div>
   );

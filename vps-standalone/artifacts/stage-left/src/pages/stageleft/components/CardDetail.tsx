@@ -88,6 +88,7 @@ function toLocalDateTimeInput(iso: string | undefined): string {
 export function CardDetail({ card, isOpen, onClose, onUpdateCard }: CardDetailProps) {
   const [draft, setDraftState] = useState<DaydeskObject | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [notesSession, setNotesSession] = useState(0);
   // draftRef is the synchronous source of truth: patch-then-save in one handler
   // must see the patched value, not the stale render closure.
   const draftRef = useRef<DaydeskObject | null>(null);
@@ -153,6 +154,9 @@ export function CardDetail({ card, isOpen, onClose, onUpdateCard }: CardDetailPr
     commit(JSON.parse(JSON.stringify(card)));
     dirtyRef.current = false;
     setSaveStatus('idle');
+    // Reset only the editor's view/selection, not the controlled draft. A new
+    // session also handles reopening before the exit animation has finished.
+    setNotesSession((session) => session + 1);
   }, [card?.id, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const patch = useCallback((updates: Partial<DaydeskObject>) => {
@@ -282,7 +286,7 @@ export function CardDetail({ card, isOpen, onClose, onUpdateCard }: CardDetailPr
                 </div>
 
                 {draft.type === 'note' && (
-                  <NotesField value={notesValue} onChange={onNotesChange} onBlur={save} primary />
+                  <NotesField key={`${draft.id}:${notesSession}`} value={notesValue} onChange={onNotesChange} onBlur={save} primary />
                 )}
 
                 {draft.type === 'checklist' && (
@@ -376,7 +380,7 @@ export function CardDetail({ card, isOpen, onClose, onUpdateCard }: CardDetailPr
                 )}
 
                 {draft.type !== 'note' && (
-                  <NotesField value={notesValue} onChange={onNotesChange} onBlur={save} />
+                  <NotesField key={`${draft.id}:${notesSession}`} value={notesValue} onChange={onNotesChange} onBlur={save} />
                 )}
 
                 {Array.isArray(draft.tags) && draft.tags.length > 0 && (
