@@ -40,4 +40,6 @@ export * from './healthStatus';
 export * from './listDeskMessagesParams';
 export * from './listDeskObjectsBucket';
 export * from './listDeskObjectsParams';
+export * from './listDeskObjectsStatus';
+export * from './listDeskObjectsType';
 export * from './undoDeskChat200';

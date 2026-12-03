@@ -6,12 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Agent Tasks use active (Active), ready_for_review (Ready for Review), done (Complete), or on_hold (On Hold). discarded is soft deletion. Other card types retain their existing statuses.
+ */
 export type DeskObjectUpdateStatus = typeof DeskObjectUpdateStatus[keyof typeof DeskObjectUpdateStatus];
 
 
 export const DeskObjectUpdateStatus = {
   active: 'active',
+  ready_for_review: 'ready_for_review',
   done: 'done',
+  on_hold: 'on_hold',
   snoozed: 'snoozed',
   discarded: 'discarded',
 } as const;

@@ -27,6 +27,7 @@ import {
   validateTodayReorderIds,
 } from "./stageleft-reorder";
 import { lockTodayOrder, nextTodaySortOrder } from "./stageleft-ordering-db";
+import { initialCardPayload, validateTaskFields, InvalidAgentTaskError } from "../lib/agent-tasks";
 import {
   appendSearchResultsToNotes,
   getSearchTimeContext,
@@ -111,6 +112,7 @@ function buildSearchText(title: string, payload: Record<string, unknown>, notes?
   if (typeof payload.summary   === "string") parts.push(payload.summary);
   if (typeof payload.ocrText   === "string") parts.push(payload.ocrText);
   if (typeof payload.location  === "string") parts.push(payload.location);
+  if (typeof payload.response  === "string") parts.push(payload.response);
   if (Array.isArray(payload.items)) {
     for (const item of payload.items as { text?: string }[]) {
       if (typeof item.text === "string") parts.push(item.text);
@@ -220,16 +222,18 @@ async function applyOps(
       if (op.op === "create") {
         const id = randomUUID();
         const targetBucket = op.bucket ?? "today";
+        validateTaskFields(op.type, undefined, op.payload ?? {}, true);
+        const payload = initialCardPayload(op.type, op.payload ?? {});
         const [row] = await tx.insert(daydeskObjects).values({
           id, type: op.type, title: op.title,
           bucket: targetBucket, status: "active",
           priority: op.priority ?? 0,
           sort_order: shouldAppendTodayOrder(null, targetBucket) ? nextTodaySortOrder : null,
           tags: JSON.stringify(op.tags ?? []),
-          payload: JSON.stringify(op.payload ?? {}),
+          payload: JSON.stringify(payload),
           notes: op.notes ?? null,
           source: JSON.stringify({ kind: "chat", messageId }),
-           search_text: buildSearchText(op.title, op.payload ?? {}, op.notes),
+          search_text: buildSearchText(op.title, payload, op.notes),
           links: "[]", layout: null, ai: null, snooze_until: null, completed_at: null,
           created_at: now, updated_at: now, last_touched_at: now,
         }).returning();
@@ -248,6 +252,7 @@ async function applyOps(
           action: "update", before_row: JSON.stringify(existing), created_at: now,
         });
         const existingPayload = JSON.parse(existing.payload);
+        validateTaskFields(existing.type, op.status, op.payload ?? {}, true);
         let newPayload: Record<string, unknown>;
         if (!op.payload) {
           newPayload = existingPayload;
@@ -364,6 +369,7 @@ router.post("/stageleft/objects", async (req, res): Promise<void> => {
     return;
   }
   const data = parsed.data;
+  const payload = initialCardPayload(data.type, data.payload ?? {});
   const now = new Date().toISOString();
   const [row] = await db.transaction(async (tx) => {
     await tx.execute(lockTodayOrder);
@@ -371,9 +377,9 @@ router.post("/stageleft/objects", async (req, res): Promise<void> => {
       id: randomUUID(), type: data.type, title: data.title,
       bucket: data.bucket ?? "today", priority: data.priority ?? 0,
       sort_order: (data.bucket ?? "today") === "today" ? nextTodaySortOrder : null,
-      tags: JSON.stringify(data.tags ?? []), payload: JSON.stringify(data.payload ?? {}),
+      tags: JSON.stringify(data.tags ?? []), payload: JSON.stringify(payload),
       notes: data.notes ?? null, source: JSON.stringify({ kind: "manual" }),
-      search_text: buildSearchText(data.title, data.payload ?? {}, data.notes),
+      search_text: buildSearchText(data.title, payload, data.notes),
       created_at: now, updated_at: now, last_touched_at: now,
     }).returning();
   });
@@ -385,10 +391,12 @@ router.get("/stageleft/objects", async (req: Request, res: Response): Promise<vo
     const params = ListDeskObjectsQueryParams.safeParse(req.query);
     if (!params.success) { res.status(400).json({ error: "Invalid search or bucket" }); return; }
     await maybeRollover();
-    const { bucket, q } = params.data;
+    const { bucket, q, type, status } = params.data;
     const rows = await db.select().from(daydeskObjects).where(and(
       ne(daydeskObjects.status, "discarded"),
       bucket && bucket !== "all" ? eq(daydeskObjects.bucket, bucket) : undefined,
+      type ? eq(daydeskObjects.type, type) : undefined,
+      status ? eq(daydeskObjects.status, status) : undefined,
       q?.trim() ? or(ilike(daydeskObjects.search_text, `%${q}%`), ilike(daydeskObjects.title, `%${q}%`)) : undefined,
     )).orderBy(
       desc(daydeskObjects.priority),
@@ -457,8 +465,9 @@ router.patch("/stageleft/objects/:id", async (req: Request<{ id: string }>, res:
     const patch = parsed.data;
     const updated = await db.transaction(async (tx) => {
       await tx.execute(lockTodayOrder);
-      const [existing] = await tx.select().from(daydeskObjects).where(eq(daydeskObjects.id, req.params.id as string));
+      const [existing] = await tx.select().from(daydeskObjects).where(eq(daydeskObjects.id, req.params.id as string)).for("update");
       if (!existing) return null;
+      validateTaskFields(existing.type, patch.status, patch.payload ?? {});
       const existingPayload = JSON.parse(existing.payload);
       const newPayload = patch.payload
         ? { ...existingPayload, ...(patch.payload as Record<string, unknown>) }
@@ -496,6 +505,10 @@ router.patch("/stageleft/objects/:id", async (req: Request<{ id: string }>, res:
     if (!updated) { res.status(404).json({ error: "Not found" }); return; }
     res.json(rowToObject(updated as ObjectRow));
   } catch (err) {
+    if (err instanceof InvalidAgentTaskError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
     res.status(500).json({ error: String(err) });
   }
 });

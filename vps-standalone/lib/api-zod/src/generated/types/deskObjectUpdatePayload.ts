@@ -6,4 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type DeskObjectUpdatePayload = { [key: string]: unknown };
+/**
+ * Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits.
+ */
+export type DeskObjectUpdatePayload = {
+  /** @maxLength 200000 */
+  response?: string;
+  [key: string]: unknown;
+ };

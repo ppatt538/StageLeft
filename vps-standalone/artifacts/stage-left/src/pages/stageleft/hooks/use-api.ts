@@ -87,7 +87,12 @@ export function useUpdateObject() {
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Record<string, unknown> }) =>
       updateDeskObject(id, data as DeskObjectUpdate),
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      // Reflect acknowledged fields immediately, before refetch. In particular,
+      // an Agent Task editor can now clear its saved Request draft without
+      // falling back briefly to stale text or an older external-agent Response.
+      queryClient.setQueriesData<DaydeskObject[]>({ queryKey: ['stageleft-objects'] }, (cards) =>
+        cards?.map((card) => card.id === updated.id ? updated as unknown as DaydeskObject : card));
       queryClient.invalidateQueries({ queryKey: ['stageleft-objects'] });
     },
   });

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { createDeskObject, uploadDeskImage, errorMessage } from '../hooks/use-api';
 import type { ObjectBucket } from '../types';
 
-type NewType = 'note' | 'checklist' | 'reminder' | 'event' | 'link' | 'media';
+type NewType = 'note' | 'checklist' | 'reminder' | 'event' | 'link' | 'media' | 'agent_task';
 const TYPES: { value: NewType; label: string }[] = [
   { value: 'note', label: 'Note' },
   { value: 'checklist', label: 'Checklist' },
@@ -15,6 +15,7 @@ const TYPES: { value: NewType; label: string }[] = [
   { value: 'event', label: 'Event' },
   { value: 'link', label: 'Link' },
   { value: 'media', label: 'Image' },
+  { value: 'agent_task', label: 'Agent Tasks' },
 ];
 const BUCKETS: { value: ObjectBucket; label: string }[] = [
   { value: 'today', label: 'Today' },
@@ -91,6 +92,7 @@ export function NewCardDialog({ open, onClose, defaultBucket, onCreated }: Props
       try { new URL(url.trim()); } catch { return 'Enter a full URL, including https://'; }
     }
     if (type === 'media' && !media) return 'Upload an image first.';
+    if (type === 'agent_task' && !notes.trim()) return 'Write the request for your agent.';
     return null;
   };
 
@@ -254,10 +256,23 @@ export function NewCardDialog({ open, onClose, defaultBucket, onCreated }: Props
             </div>
           )}
 
-          <div>
-            <label className={label} htmlFor="nc-notes">Notes (optional, Markdown)</label>
-            <textarea id="nc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={cn(field, 'h-auto py-2 resize-y')} data-testid="input-notes" />
-          </div>
+          {type === 'agent_task' ? (
+            <div className="flex flex-col gap-2">
+              <div>
+                <label className={label} htmlFor="nc-notes">Request (Markdown)</label>
+                <textarea id="nc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={6} placeholder="What should your agent do? Context, constraints, what done looks like." className={cn(field, 'h-auto py-2 resize-y font-mono text-[13px]')} data-testid="input-request" />
+              </div>
+              <div className="rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5" data-testid="text-new-response-placeholder">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Response</span>
+                <p className="text-xs text-muted-foreground mt-1">Waiting for your agent. It writes here when it picks the task up. Nothing is sent automatically.</p>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className={label} htmlFor="nc-notes">Notes (optional, Markdown)</label>
+              <textarea id="nc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={cn(field, 'h-auto py-2 resize-y')} data-testid="input-notes" />
+            </div>
+          )}
 
           <div>
             <span className={label}>Place on</span>

@@ -1,6 +1,6 @@
-export type ObjectType = 'checklist' | 'note' | 'reminder' | 'event' | 'link' | 'media' | 'poster';
+export type ObjectType = 'checklist' | 'note' | 'reminder' | 'event' | 'link' | 'media' | 'poster' | 'agent_task';
 export type ObjectBucket = 'today' | 'week' | 'archive';
-export type ObjectStatus = 'active' | 'done' | 'snoozed' | 'discarded';
+export type ObjectStatus = 'active' | 'ready_for_review' | 'done' | 'on_hold' | 'snoozed' | 'discarded';
 
 export interface ObjectLayout { x: number; y: number; w: number; h: number; z: number; }
 export interface ObjectSource { kind: 'chat' | 'image' | 'url' | 'voice' | 'seed'; messageId?: string | null; rawText?: string | null; mediaIds?: string[]; }

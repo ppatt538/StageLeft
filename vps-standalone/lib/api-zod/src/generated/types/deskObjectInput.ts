@@ -24,9 +24,11 @@ export interface DeskObjectInput {
   priority?: number;
   tags?: string[];
   /**
+     * Markdown card content. For Agent Tasks this is the owner's Request.
      * @maxLength 200000
      * @nullable
      */
   notes?: string | null;
+  /** Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string. */
   payload?: DeskObjectInputPayload;
 }

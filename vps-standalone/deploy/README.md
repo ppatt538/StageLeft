@@ -204,6 +204,72 @@ server's own key; Replit-only keys are not copied into the release.
 
 ## Data and operating limitations
 
+### Agent Tasks and your external VPS agent
+
+In **New card**, choose **Agent Tasks**. The top **Request** is written by the
+owner; the bottom **Response** is read-only in the app and written by your
+external agent. New tasks start **Active**. The owner can change the status to
+**Active**, **Ready for Review**, **Complete**, or **On Hold**.
+
+Creating a card does **not** execute a job, call the built-in AI, or install a
+worker. Configure your VPS agent separately to read and respond to tasks.
+The built-in chat assistant can record a task, but must not fabricate the
+external agent's response or claim it has run.
+
+Use an existing scoped API token from **Settings → API tokens**. A `read` token
+can list tasks; the responding agent needs `read,write`. These tokens have the
+existing desk-wide scope, not access limited to Agent Tasks; keep them private.
+Never use the owner sign-in token as an API Bearer credential.
+
+The existing authenticated `/api/stageleft/objects` API uses:
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `agent_task` |
+| `notes` | Owner's Request, Markdown text or null |
+| `payload.response` | Agent's Response, Markdown text; empty string means no response |
+| `status` | `active`, `ready_for_review`, `done`, or `on_hold` |
+| `completed_at` | Set on Complete (`done`), cleared when reopened |
+
+`notes` and `payload.response` each accept at most 200,000 characters.
+Request and Response are both searchable. Existing card types and data need
+no database migration for this addition.
+
+For example, with your app's HTTPS origin in `STAGELEFT_ORIGIN` and a private
+scoped token in `STAGELEFT_AGENT_TOKEN`:
+
+```sh
+# All Active tasks, including ones outside Today.
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer $STAGELEFT_AGENT_TOKEN" \
+  "$STAGELEFT_ORIGIN/api/stageleft/objects?bucket=all&type=agent_task&status=active"
+
+# Re-read the chosen task before working on it.
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer $STAGELEFT_AGENT_TOKEN" \
+  "$STAGELEFT_ORIGIN/api/stageleft/objects/$TASK_ID"
+
+# Reply using only the fields the agent owns. Do NOT echo a stale notes/title.
+# Use a JSON file for long responses so quotes/newlines are escaped correctly.
+curl --fail --silent --show-error -X PATCH \
+  -H "Authorization: Bearer $STAGELEFT_AGENT_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data '{"payload":{"response":"## Result\nWork completed. Please review."},"status":"ready_for_review"}' \
+  "$STAGELEFT_ORIGIN/api/stageleft/objects/$TASK_ID"
+```
+
+PATCH shallow-merges payload fields and preserves omitted top-level fields:
+posting a Response does not replace the Request, and editing a Request does not
+replace the Response. Clear a Response explicitly with `{"payload":{"response":""}}`.
+The desk polls for external updates about once a minute and refreshes on window
+focus; an open task shows new responses without replacing an unsaved Request.
+Complete tasks follow the existing completed-card rollover/archive rules.
+
+Run only one worker per task and record processed task IDs/versions in your
+agent. This API does not claim jobs, provide exactly-once execution, or prevent
+two workers from processing the same Active card. Recheck status before replying
+so you do not overwrite an owner's On Hold/Complete decision.
+
 ### Browser dictation
 
 Voice input uses the browser's built-in Speech Recognition API, when supported.

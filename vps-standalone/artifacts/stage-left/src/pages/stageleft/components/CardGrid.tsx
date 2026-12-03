@@ -5,6 +5,7 @@ import { NoteCard } from './cards/NoteCard';
 import { ReminderCard } from './cards/ReminderCard';
 import { LinkCard } from './cards/LinkCard';
 import { MediaCard } from './cards/MediaCard';
+import { AgentTaskCard } from './cards/AgentTaskCard';
 
 interface CardGridProps {
   cards: DaydeskObject[];
@@ -38,6 +39,8 @@ export function CardGrid({ cards, onCardClick, onUpdateCard, onCardAction }: Car
           case 'media':
           case 'poster':
             return <MediaCard key={card.id} {...props} />;
+          case 'agent_task':
+            return <AgentTaskCard key={card.id} {...props} />;
           default:
             return <NoteCard key={card.id} {...props} />;
         }

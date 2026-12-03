@@ -13,6 +13,7 @@ import { ChatComposer } from './components/ChatComposer';
 import { CardGrid } from './components/CardGrid';
 import { CardList } from './components/CardList';
 import { CardDetail } from './components/CardDetail';
+import type { BeforeLeave } from './components/AgentTaskDetail';
 import { ChatHistory } from './components/ChatHistory';
 import { ApiTokens } from './components/ApiTokens';
 import { AgendaPanel, countOverdueAgendaItems } from './components/AgendaPanel';
@@ -165,15 +166,40 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
     [sendCardUpdate],
   );
 
+  // Agent Task detail sends only dirty fields, never full snapshots.
+  const handleDetailPatch = useCallback(
+    (id: string, data: Record<string, unknown>) => sendCardUpdate(id, data, true),
+    [sendCardUpdate],
+  );
+
+  // An open Agent Tasks panel registers a guard that saves drafts; a failed
+  // save blocks switching so its editor never unmounts with unsaved work.
+  const beforeLeaveRef = useRef<BeforeLeave | null>(null);
+  const registerBeforeLeave = useCallback((fn: BeforeLeave | null, previous?: BeforeLeave) => {
+    if (fn) beforeLeaveRef.current = fn;
+    else if (!previous || beforeLeaveRef.current === previous) beforeLeaveRef.current = null;
+  }, []);
+  const selectedIdRef = useRef(selectedCardId);
+  selectedIdRef.current = selectedCardId;
+  const selectCard = useCallback(async (id: string | null): Promise<boolean> => {
+    if (id === selectedIdRef.current) return true;
+    const guard = beforeLeaveRef.current;
+    if (guard && selectedIdRef.current !== null && !(await guard())) {
+      toastRef.current({ description: 'Save or discard your Agent Tasks edits before switching cards.', variant: 'destructive', duration: 4000 });
+      return false;
+    }
+    setSelectedCardId(id);
+    return true;
+  }, []);
+
   const handleTabChange = useCallback((tab: ObjectBucket) => {
     setActiveTab(tab);
     setSearchQuery('');
   }, []);
 
   const handleOpenCardFromHistory = useCallback((id: string) => {
-    setHistoryOpen(false);
-    setSelectedCardId(id);
-  }, []);
+    void selectCard(id).then((ok) => { if (ok) setHistoryOpen(false); });
+  }, [selectCard]);
 
   const filteredCards = tabObjects as DaydeskObject[];
   const resultGroups = deskResultGroups(filteredCards, activeTab, isSearching);
@@ -205,7 +231,7 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
 
         <AgendaRibbon
           allObjects={allObjectsTyped}
-          onSelect={(card) => setSelectedCardId(card.id)}
+          onSelect={(card) => { void selectCard(card.id); }}
         />
 
         <div className="flex-1 px-4 md:px-6 py-4">
@@ -250,7 +276,7 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
               <div className="hidden md:block">
                 <CardGrid
                   cards={cards}
-                  onCardClick={(id) => setSelectedCardId(id)}
+                  onCardClick={(id) => { void selectCard(id); }}
                   onUpdateCard={handleUpdateCard}
                   onCardAction={(cardId, action) => {
                     if (action === 'move-today') {
@@ -278,7 +304,7 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
                     void sendCardUpdate(
                       id, {
                           ...(updates.bucket && { bucket: updates.bucket as 'today' | 'week' | 'archive' }),
-                          ...(updates.status && { status: updates.status as 'active' | 'done' | 'snoozed' | 'discarded' }),
+                          ...(updates.status && { status: updates.status as 'active' | 'ready_for_review' | 'done' | 'on_hold' | 'snoozed' | 'discarded' }),
                           ...(updates.priority !== undefined && { priority: updates.priority }),
                       },
                     ).catch(() => undefined);
@@ -286,7 +312,7 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
                   onDeleteCard={(id) => {
                     void sendCardUpdate(id, { status: 'discarded' }).catch(() => undefined);
                   }}
-                  onOpenCard={(card) => setSelectedCardId(card.id)}
+                  onOpenCard={(card) => { void selectCard(card.id); }}
                 />
               </div>
                 </section>
@@ -325,6 +351,8 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
         isOpen={!!selectedCard}
         onClose={() => setSelectedCardId(null)}
         onUpdateCard={handleDetailUpdate}
+        onPatchCard={handleDetailPatch}
+        registerBeforeLeave={registerBeforeLeave}
       />
 
       <ChatHistory
@@ -344,7 +372,7 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
         isOpen={agendaOpen}
         onClose={() => setAgendaOpen(false)}
         allObjects={allObjectsTyped}
-        onSelect={(card) => setSelectedCardId(card.id)}
+        onSelect={(card) => { void selectCard(card.id); }}
       />
     </div>
   );

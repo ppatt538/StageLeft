@@ -109,6 +109,8 @@ paths:
       parameters:
         - { name: bucket, in: query, schema: { type: string, enum: [today, week, archive, all] } }
         - { name: q, in: query, schema: { type: string, maxLength: 1000 } }
+        - { name: type, in: query, schema: { type: string, enum: [checklist, note, reminder, event, link, media, poster, agent_task] } }
+        - { name: status, in: query, schema: { type: string, enum: [active, ready_for_review, done, on_hold, snoozed, discarded] } }
       responses:
         "200":
           description: Desk cards
@@ -359,23 +361,36 @@ components:
       required: [title, type]
       properties:
         title: { type: string, minLength: 1, maxLength: 500 }
-        type: { type: string, enum: [checklist, note, reminder, event, link, media, poster] }
+        type: { type: string, enum: [checklist, note, reminder, event, link, media, poster, agent_task] }
         bucket: { type: string, enum: [today, week, archive] }
         priority: { type: integer, minimum: 0, maximum: 1 }
         tags: { type: array, items: { type: string } }
-        notes: { type: [string, "null"], maxLength: 200000 }
-        payload: { type: object, additionalProperties: true }
+        notes: { type: [string, "null"], maxLength: 200000, description: "Markdown card content. For Agent Tasks this is the owner's Request." }
+        payload:
+          type: object
+          description: "Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string."
+          additionalProperties: true
+          properties:
+            response: { type: string, maxLength: 200000 }
     DeskObjectUpdate:
       type: object
       properties:
         title: { type: string, minLength: 1, maxLength: 500 }
         bucket: { type: string, enum: [today, week, archive] }
-        status: { type: string, enum: [active, done, snoozed, discarded] }
+        status:
+          type: string
+          enum: [active, ready_for_review, done, on_hold, snoozed, discarded]
+          description: "Agent Tasks use active (Active), ready_for_review (Ready for Review), done (Complete), or on_hold (On Hold). discarded is soft deletion. Other card types retain their existing statuses."
         priority: { type: integer, minimum: 0, maximum: 1 }
         pinned: { type: boolean }
         tags: { type: array, items: { type: string } }
         notes: { type: [string, "null"], maxLength: 200000 }
-        payload: { type: object, additionalProperties: true }
+        payload:
+          type: object
+          description: "Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits."
+          additionalProperties: true
+          properties:
+            response: { type: string, maxLength: 200000 }
         snooze_until: { type: [string, "null"] }
     DeskObject:
       allOf:

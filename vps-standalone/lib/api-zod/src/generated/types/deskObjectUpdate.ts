@@ -16,6 +16,7 @@ export interface DeskObjectUpdate {
      */
   title?: string;
   bucket?: DeskObjectUpdateBucket;
+  /** Agent Tasks use active (Active), ready_for_review (Ready for Review), done (Complete), or on_hold (On Hold). discarded is soft deletion. Other card types retain their existing statuses. */
   status?: DeskObjectUpdateStatus;
   /**
      * @minimum 0
@@ -29,6 +30,7 @@ export interface DeskObjectUpdate {
      * @nullable
      */
   notes?: string | null;
+  /** Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits. */
   payload?: DeskObjectUpdatePayload;
   /** @nullable */
   snooze_until?: string | null;

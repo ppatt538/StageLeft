@@ -55,6 +55,7 @@ export const DeskObjectInputType = {
   link: 'link',
   media: 'media',
   poster: 'poster',
+  agent_task: 'agent_task',
 } as const;
 
 export type DeskObjectInputBucket = typeof DeskObjectInputBucket[keyof typeof DeskObjectInputBucket];
@@ -66,7 +67,14 @@ export const DeskObjectInputBucket = {
   archive: 'archive',
 } as const;
 
-export type DeskObjectInputPayload = { [key: string]: unknown };
+/**
+ * Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string.
+ */
+export type DeskObjectInputPayload = {
+  /** @maxLength 200000 */
+  response?: string;
+  [key: string]: unknown;
+ };
 
 export interface DeskObjectInput {
   /**
@@ -83,10 +91,12 @@ export interface DeskObjectInput {
   priority?: number;
   tags?: string[];
   /**
+     * Markdown card content. For Agent Tasks this is the owner's Request.
      * @maxLength 200000
      * @nullable
      */
   notes?: string | null;
+  /** Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string. */
   payload?: DeskObjectInputPayload;
 }
 
@@ -99,17 +109,29 @@ export const DeskObjectUpdateBucket = {
   archive: 'archive',
 } as const;
 
+/**
+ * Agent Tasks use active (Active), ready_for_review (Ready for Review), done (Complete), or on_hold (On Hold). discarded is soft deletion. Other card types retain their existing statuses.
+ */
 export type DeskObjectUpdateStatus = typeof DeskObjectUpdateStatus[keyof typeof DeskObjectUpdateStatus];
 
 
 export const DeskObjectUpdateStatus = {
   active: 'active',
+  ready_for_review: 'ready_for_review',
   done: 'done',
+  on_hold: 'on_hold',
   snoozed: 'snoozed',
   discarded: 'discarded',
 } as const;
 
-export type DeskObjectUpdatePayload = { [key: string]: unknown };
+/**
+ * Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits.
+ */
+export type DeskObjectUpdatePayload = {
+  /** @maxLength 200000 */
+  response?: string;
+  [key: string]: unknown;
+ };
 
 export interface DeskObjectUpdate {
   /**
@@ -118,6 +140,7 @@ export interface DeskObjectUpdate {
      */
   title?: string;
   bucket?: DeskObjectUpdateBucket;
+  /** Agent Tasks use active (Active), ready_for_review (Ready for Review), done (Complete), or on_hold (On Hold). discarded is soft deletion. Other card types retain their existing statuses. */
   status?: DeskObjectUpdateStatus;
   /**
      * @minimum 0
@@ -131,6 +154,7 @@ export interface DeskObjectUpdate {
      * @nullable
      */
   notes?: string | null;
+  /** Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits. */
   payload?: DeskObjectUpdatePayload;
   /** @nullable */
   snooze_until?: string | null;
@@ -261,6 +285,8 @@ bucket?: ListDeskObjectsBucket;
  * @maxLength 1000
  */
 q?: string;
+type?: ListDeskObjectsType;
+status?: ListDeskObjectsStatus;
 };
 
 export type ListDeskObjectsBucket = typeof ListDeskObjectsBucket[keyof typeof ListDeskObjectsBucket];
@@ -271,6 +297,32 @@ export const ListDeskObjectsBucket = {
   week: 'week',
   archive: 'archive',
   all: 'all',
+} as const;
+
+export type ListDeskObjectsType = typeof ListDeskObjectsType[keyof typeof ListDeskObjectsType];
+
+
+export const ListDeskObjectsType = {
+  checklist: 'checklist',
+  note: 'note',
+  reminder: 'reminder',
+  event: 'event',
+  link: 'link',
+  media: 'media',
+  poster: 'poster',
+  agent_task: 'agent_task',
+} as const;
+
+export type ListDeskObjectsStatus = typeof ListDeskObjectsStatus[keyof typeof ListDeskObjectsStatus];
+
+
+export const ListDeskObjectsStatus = {
+  active: 'active',
+  ready_for_review: 'ready_for_review',
+  done: 'done',
+  on_hold: 'on_hold',
+  snoozed: 'snoozed',
+  discarded: 'discarded',
 } as const;
 
 export type ListDeskMessagesParams = {

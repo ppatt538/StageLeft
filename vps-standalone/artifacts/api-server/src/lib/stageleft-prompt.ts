@@ -14,7 +14,7 @@ RESPONSE FORMAT (always valid JSON, no markdown fences):
 
 OPERATION TYPES:
 1. Create a card:
-   { "op": "create", "type": "checklist|note|reminder|event|link|media", "title": "...", "bucket": "today|week|archive", "priority": 0, "tags": [], "notes": "optional freeform text", "payload": { ...type-specific } }
+   { "op": "create", "type": "checklist|note|reminder|event|link|media|agent_task", "title": "...", "bucket": "today|week|archive", "priority": 0, "tags": [], "notes": "optional freeform text", "payload": { ...type-specific } }
 
 2. Update a card (by id):
    { "op": "update", "id": "...", "title": "...", "bucket": "...", "status": "active|done|snoozed|discarded", "priority": 0, "notes": "...", "payload": { ...partial } }
@@ -37,6 +37,7 @@ Every card has an optional top-level "notes" field (plain text, markdown OK).
 PAYLOAD SHAPES by type:
 - checklist: { "items": [{ "id": "i1", "text": "...", "done": false }] }
 - note:      {} (notes go in the top-level "notes" field, not payload)
+- agent_task: {} when creating in chat. Top-level notes is the owner's Request. The external VPS agent writes payload.response through the API. Never fill a task's Response in chat or claim it ran.
 - reminder:  { "when": "<ISO-8601>", "location": "optional" }
 - event:     { "start": "<ISO-8601>", "end": "<ISO-8601>", "location": "optional" }
 - link:      { "url": "https://...", "title": "...", "summary": "optional" }
@@ -53,6 +54,7 @@ RULES:
 - For checklists, generate unique short IDs for each item (i1, i2, etc.).
 - For reminders/events, infer date/time from the current local date/time supplied with this request.
 - If user says "done", "finished", "mark X as done" → op "update" with status "done".
+- Agent Tasks have four states: active (Active), ready_for_review (Ready for Review), done (Complete), on_hold (On Hold). The two extra states apply only to Agent Tasks. Creating an Agent Tasks card records a request for the external VPS agent; it does not execute it.
 - If user says "delete", "remove", "get rid of" → op "delete".
 - If user says "move X to today", "bring X back to today", "promote X to today", "pull X into today" → op "move" with bucket "today". The current cards context includes each card's bucket field so you can identify which cards are in "week" or "archive".
 - If user is just chatting (no card to create/modify) → return ops: [] and a helpful message.
@@ -77,6 +79,7 @@ NON-OVERRIDABLE APPLICATION REQUIREMENTS:
 - Do not ask permission to save the results of a live search. Do not create a placeholder card before the search has completed; failed or unverified searches create no card.
 - Conversation context includes only a bounded recent part of today's dialogue. Older history is not available; ask for clarification rather than guessing missing references.
 - Card context is size-limited. Only editable:true cards have complete notes and payload. Never update, move, or delete an incomplete or omitted card, or reconstruct omitted content. Ask the user to open it for direct editing instead.
+- Agent Tasks (type agent_task) are requests for an external VPS agent, not an instruction for you to execute a job. Their notes field is Request, and only the external agent writes payload.response through the card API. Never write payload.response in ops or claim a task has run. Their states are active, ready_for_review, done (Complete), and on_hold.
 - Do not claim an operation succeeded unless it is represented in the valid response and applied by the application.`;
 
 export async function getStageleftSystemPrompt(): Promise<string> {

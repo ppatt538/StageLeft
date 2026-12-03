@@ -7,12 +7,16 @@ import { useToast } from '@/hooks/use-toast';
 import { MarkdownNotesEditor } from './MarkdownNotesEditor';
 import { createSerialSaver, type SaveStatus } from '../lib/serial-saver';
 import { resolveNoteText } from '../lib/markdown-safety';
+import { AgentTaskDetail, type BeforeLeaveRegistrar } from './AgentTaskDetail';
 
 interface CardDetailProps {
   card: DaydeskObject | null;
   isOpen: boolean;
   onClose: () => void;
   onUpdateCard: (card: DaydeskObject) => Promise<unknown> | void;
+  onPatchCard: (id: string, data: Record<string, unknown>) => Promise<unknown>;
+  /** Optional guard registration; used by Agent Tasks so card switching can await a draft save. */
+  registerBeforeLeave?: BeforeLeaveRegistrar;
 }
 
 function InlineText({
@@ -85,7 +89,15 @@ function toLocalDateTimeInput(iso: string | undefined): string {
   } catch { return ''; }
 }
 
-export function CardDetail({ card, isOpen, onClose, onUpdateCard }: CardDetailProps) {
+export function CardDetail(props: CardDetailProps) {
+  const { card, isOpen, onClose, onPatchCard, registerBeforeLeave } = props;
+  if (card && card.type === 'agent_task') {
+    return <AgentTaskDetail key={card.id} card={card} isOpen={isOpen} onClose={onClose} onPatchCard={onPatchCard} registerBeforeLeave={registerBeforeLeave} />;
+  }
+  return <StandardCardDetail {...props} />;
+}
+
+export function StandardCardDetail({ card, isOpen, onClose, onUpdateCard }: CardDetailProps) {
   const [draft, setDraftState] = useState<DaydeskObject | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [notesSession, setNotesSession] = useState(0);

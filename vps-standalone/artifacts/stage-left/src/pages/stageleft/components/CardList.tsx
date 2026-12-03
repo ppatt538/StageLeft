@@ -5,6 +5,7 @@ import { NoteCard } from './cards/NoteCard';
 import { ReminderCard } from './cards/ReminderCard';
 import { LinkCard } from './cards/LinkCard';
 import { MediaCard } from './cards/MediaCard';
+import { AgentTaskCard } from './cards/AgentTaskCard';
 import {
   motion, AnimatePresence,
   useMotionValue, useTransform,
@@ -13,9 +14,10 @@ import {
 import {
   CheckSquare, AlignLeft, Clock, Link as LinkIcon,
   Image as ImageIcon, ChevronRight,
-  CalendarDays, Pin, Trash2, Pencil, Sun, GripVertical,
+  CalendarDays, Pin, Trash2, Pencil, Sun, GripVertical, Terminal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { agentStatusLabel, agentResponse } from '../lib/agent-task';
 import { moveItem, moveItemWithinGroup, movedBeforeHold, REORDER_HOLD_MS } from './card-list-reorder';
 
 export interface CardListProps {
@@ -36,6 +38,7 @@ const TYPE_CONFIG: Record<string, { Icon: React.ComponentType<{ className?: stri
   link:      { Icon: LinkIcon,    bg: 'bg-[#edf1f7]', fg: 'text-[#3a5272]' },
   media:     { Icon: ImageIcon,   bg: 'bg-[#f1eef7]', fg: 'text-[#5c4878]' },
   poster:    { Icon: ImageIcon,   bg: 'bg-[#f1eef7]', fg: 'text-[#5c4878]' },
+  agent_task: { Icon: Terminal,   bg: 'bg-[#e9f1f1]', fg: 'text-[#2f5f63]' },
 };
 
 function getMediaDisplayTitle(title: string, payload: Record<string, unknown>): string {
@@ -165,6 +168,8 @@ function SwipeableCard({
   } else if (card.type === 'event' && card.payload.start) {
     const d = new Date(card.payload.start as string);
     subtitle = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  } else if (card.type === 'agent_task') {
+    subtitle = `${agentStatusLabel(card.status)} · ${agentResponse(card).trim() ? 'Response in' : 'Awaiting response'}`;
   } else if (card.type === 'note') {
     const body = (card.payload.body as string) ?? '';
     const first = body.split('\n')[0].trim();
@@ -238,6 +243,7 @@ function SwipeableCard({
                     case 'link':      return <LinkCard {...props} />;
                     case 'media':
                     case 'poster':    return <MediaCard {...props} />;
+                    case 'agent_task': return <AgentTaskCard {...props} />;
                     default:          return <NoteCard {...props} />;
                   }
                 })()}

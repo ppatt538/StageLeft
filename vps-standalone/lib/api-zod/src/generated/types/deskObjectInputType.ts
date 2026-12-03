@@ -17,4 +17,5 @@ export const DeskObjectInputType = {
   link: 'link',
   media: 'media',
   poster: 'poster',
+  agent_task: 'agent_task',
 } as const;

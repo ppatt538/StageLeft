@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ListDeskObjectsBucket } from './listDeskObjectsBucket';
+import type { ListDeskObjectsStatus } from './listDeskObjectsStatus';
+import type { ListDeskObjectsType } from './listDeskObjectsType';
 
 export type ListDeskObjectsParams = {
 bucket?: ListDeskObjectsBucket;
@@ -13,4 +15,6 @@ bucket?: ListDeskObjectsBucket;
  * @maxLength 1000
  */
 q?: string;
+type?: ListDeskObjectsType;
+status?: ListDeskObjectsStatus;
 };

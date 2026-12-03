@@ -6,4 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type DeskObjectInputPayload = { [key: string]: unknown };
+/**
+ * Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string.
+ */
+export type DeskObjectInputPayload = {
+  /** @maxLength 200000 */
+  response?: string;
+  [key: string]: unknown;
+ };
