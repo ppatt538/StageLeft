@@ -9,8 +9,4 @@
 /**
  * Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits.
  */
-export type DeskObjectUpdatePayload = {
-  /** @maxLength 200000 */
-  response?: string;
-  [key: string]: unknown;
- };
+export type DeskObjectUpdatePayload = { [key: string]: unknown };

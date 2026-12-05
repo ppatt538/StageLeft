@@ -9,6 +9,7 @@ import {
   updateDeskObject,
   reorderDeskObjects,
   sendDeskChat,
+  getLinkPreview,
   type DeskObjectUpdate,
   type ListDeskObjectsParams,
 } from '@workspace/api-client-react';
@@ -16,6 +17,7 @@ import type { DaydeskObject } from '../types';
 
 export {
   createDeskObject,
+  getLinkPreview,
   deleteDeskObject,
   undoDeskChat,
   uploadDeskImage,
@@ -77,6 +79,16 @@ export function useListObjects(
     staleTime: 30_000,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useLinkPreview(url?: string) {
+  return useQuery({
+    queryKey: ['stageleft-link-preview', url],
+    queryFn: async () => getLinkPreview({ url: url! }),
+    enabled: Boolean(url),
+    staleTime: 24 * 60 * 60 * 1000,
+    retry: false,
   });
 }
 

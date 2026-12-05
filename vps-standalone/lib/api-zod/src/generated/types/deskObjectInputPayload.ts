@@ -7,10 +7,6 @@
  */
 
 /**
- * Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string.
+ * Arbitrary type-specific card data. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string.
  */
-export type DeskObjectInputPayload = {
-  /** @maxLength 200000 */
-  response?: string;
-  [key: string]: unknown;
- };
+export type DeskObjectInputPayload = { [key: string]: unknown };

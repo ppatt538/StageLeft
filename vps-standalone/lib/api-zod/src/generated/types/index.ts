@@ -37,6 +37,8 @@ export * from './deskTokenSecret';
 export * from './deskUploadInput';
 export * from './generatedDeskSession';
 export * from './healthStatus';
+export * from './linkPreview';
+export * from './linkPreviewInput';
 export * from './listDeskMessagesParams';
 export * from './listDeskObjectsBucket';
 export * from './listDeskObjectsParams';

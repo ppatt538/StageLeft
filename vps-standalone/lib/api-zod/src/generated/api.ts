@@ -106,8 +106,6 @@ export const listDeskObjectsResponseOnePriorityMax = 1;
 
 export const listDeskObjectsResponseOneNotesMax = 200000;
 
-export const listDeskObjectsResponseOnePayloadResponseMax = 200000;
-
 
 
 export const ListDeskObjectsResponseItem = zod.object({
@@ -117,9 +115,7 @@ export const ListDeskObjectsResponseItem = zod.object({
   "priority": zod.int().min(listDeskObjectsResponseOnePriorityMin).max(listDeskObjectsResponseOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(listDeskObjectsResponseOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(listDeskObjectsResponseOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),
@@ -149,8 +145,6 @@ export const createDeskObjectBodyPriorityMax = 1;
 
 export const createDeskObjectBodyNotesMax = 200000;
 
-export const createDeskObjectBodyPayloadResponseMax = 200000;
-
 
 
 export const CreateDeskObjectBody = zod.object({
@@ -160,9 +154,7 @@ export const CreateDeskObjectBody = zod.object({
   "priority": zod.int().min(createDeskObjectBodyPriorityMin).max(createDeskObjectBodyPriorityMax).optional(),
   "tags": zod.array(zod.string()).optional(),
   "notes": zod.string().max(createDeskObjectBodyNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(createDeskObjectBodyPayloadResponseMax).optional()
-}).optional().describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).optional().describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 })
 
 export const createDeskObjectResponseOneTitleMax = 500;
@@ -171,8 +163,6 @@ export const createDeskObjectResponseOnePriorityMin = 0;
 export const createDeskObjectResponseOnePriorityMax = 1;
 
 export const createDeskObjectResponseOneNotesMax = 200000;
-
-export const createDeskObjectResponseOnePayloadResponseMax = 200000;
 
 
 
@@ -183,9 +173,7 @@ export const CreateDeskObjectResponse = zod.object({
   "priority": zod.int().min(createDeskObjectResponseOnePriorityMin).max(createDeskObjectResponseOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(createDeskObjectResponseOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(createDeskObjectResponseOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),
@@ -207,6 +195,19 @@ export const CreateDeskObjectResponse = zod.object({
 }))
 
 
+export const getLinkPreviewBodyUrlMax = 2048;
+
+
+
+export const GetLinkPreviewBody = zod.object({
+  "url": zod.url().max(getLinkPreviewBodyUrlMax)
+})
+
+export const GetLinkPreviewResponse = zod.object({
+  "imageUrl": zod.url().nullable()
+})
+
+
 export const reorderDeskObjectsBodyIdsMax = 10000;
 
 
@@ -222,8 +223,6 @@ export const reorderDeskObjectsResponseOnePriorityMax = 1;
 
 export const reorderDeskObjectsResponseOneNotesMax = 200000;
 
-export const reorderDeskObjectsResponseOnePayloadResponseMax = 200000;
-
 
 
 export const ReorderDeskObjectsResponseItem = zod.object({
@@ -233,9 +232,7 @@ export const ReorderDeskObjectsResponseItem = zod.object({
   "priority": zod.int().min(reorderDeskObjectsResponseOnePriorityMin).max(reorderDeskObjectsResponseOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(reorderDeskObjectsResponseOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(reorderDeskObjectsResponseOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),
@@ -269,8 +266,6 @@ export const getDeskObjectResponseOnePriorityMax = 1;
 
 export const getDeskObjectResponseOneNotesMax = 200000;
 
-export const getDeskObjectResponseOnePayloadResponseMax = 200000;
-
 
 
 export const GetDeskObjectResponse = zod.object({
@@ -280,9 +275,7 @@ export const GetDeskObjectResponse = zod.object({
   "priority": zod.int().min(getDeskObjectResponseOnePriorityMin).max(getDeskObjectResponseOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(getDeskObjectResponseOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(getDeskObjectResponseOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),
@@ -315,8 +308,6 @@ export const updateDeskObjectBodyPriorityMax = 1;
 
 export const updateDeskObjectBodyNotesMax = 200000;
 
-export const updateDeskObjectBodyPayloadResponseMax = 200000;
-
 
 
 export const UpdateDeskObjectBody = zod.object({
@@ -327,9 +318,7 @@ export const UpdateDeskObjectBody = zod.object({
   "pinned": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "notes": zod.string().max(updateDeskObjectBodyNotesMax).nullish(),
-  "payload": zod.object({
-  "response": zod.string().max(updateDeskObjectBodyPayloadResponseMax).optional()
-}).optional().describe('Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits.'),
+  "payload": zod.record(zod.string(), zod.unknown()).optional().describe('Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits.'),
   "snooze_until": zod.string().nullish()
 })
 
@@ -340,8 +329,6 @@ export const updateDeskObjectResponseOnePriorityMax = 1;
 
 export const updateDeskObjectResponseOneNotesMax = 200000;
 
-export const updateDeskObjectResponseOnePayloadResponseMax = 200000;
-
 
 
 export const UpdateDeskObjectResponse = zod.object({
@@ -351,9 +338,7 @@ export const UpdateDeskObjectResponse = zod.object({
   "priority": zod.int().min(updateDeskObjectResponseOnePriorityMin).max(updateDeskObjectResponseOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(updateDeskObjectResponseOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(updateDeskObjectResponseOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),
@@ -386,8 +371,6 @@ export const deleteDeskObjectResponseOnePriorityMax = 1;
 
 export const deleteDeskObjectResponseOneNotesMax = 200000;
 
-export const deleteDeskObjectResponseOnePayloadResponseMax = 200000;
-
 
 
 export const DeleteDeskObjectResponse = zod.object({
@@ -397,9 +380,7 @@ export const DeleteDeskObjectResponse = zod.object({
   "priority": zod.int().min(deleteDeskObjectResponseOnePriorityMin).max(deleteDeskObjectResponseOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(deleteDeskObjectResponseOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(deleteDeskObjectResponseOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),
@@ -442,8 +423,6 @@ export const sendDeskChatResponseObjectsChangedItemOnePriorityMax = 1;
 
 export const sendDeskChatResponseObjectsChangedItemOneNotesMax = 200000;
 
-export const sendDeskChatResponseObjectsChangedItemOnePayloadResponseMax = 200000;
-
 
 
 export const SendDeskChatResponse = zod.object({
@@ -461,9 +440,7 @@ export const SendDeskChatResponse = zod.object({
   "priority": zod.int().min(sendDeskChatResponseObjectsChangedItemOnePriorityMin).max(sendDeskChatResponseObjectsChangedItemOnePriorityMax),
   "tags": zod.array(zod.string()),
   "notes": zod.string().max(sendDeskChatResponseObjectsChangedItemOneNotesMax).nullish().describe('Markdown card content. For Agent Tasks this is the owner\'s Request.'),
-  "payload": zod.object({
-  "response": zod.string().max(sendDeskChatResponseObjectsChangedItemOnePayloadResponseMax).optional()
-}).describe('Type-specific fields. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
+  "payload": zod.record(zod.string(), zod.unknown()).describe('Arbitrary type-specific card data. Agent Tasks use response for the external agent\'s Markdown Response; omitted response defaults to an empty string.')
 }).and(zod.object({
   "id": zod.string(),
   "bucket": zod.string(),

@@ -28,6 +28,7 @@ import {
 } from "./stageleft-reorder";
 import { lockTodayOrder, nextTodaySortOrder } from "./stageleft-ordering-db";
 import { initialCardPayload, validateTaskFields, InvalidAgentTaskError } from "../lib/agent-tasks";
+import { fetchLinkPreviewImage, InvalidPreviewUrlError } from "../lib/link-preview";
 import {
   appendSearchResultsToNotes,
   getSearchTimeContext,
@@ -46,6 +47,7 @@ import {
 import {
   CreateDeskObjectBody, UpdateDeskObjectBody, CreateDeskTokenBody,
   SendDeskChatBody, ListDeskObjectsQueryParams, ListDeskMessagesQueryParams, UpdateStageleftSettingsBody,
+  GetLinkPreviewBody,
 } from "@workspace/api-zod";
 
 const router = Router();
@@ -369,7 +371,16 @@ router.post("/stageleft/objects", async (req, res): Promise<void> => {
     return;
   }
   const data = parsed.data;
-  const payload = initialCardPayload(data.type, data.payload ?? {});
+  let payload: Record<string, unknown>;
+  try {
+    payload = initialCardPayload(data.type, data.payload ?? {});
+  } catch (error) {
+    if (error instanceof InvalidAgentTaskError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
   const now = new Date().toISOString();
   const [row] = await db.transaction(async (tx) => {
     await tx.execute(lockTodayOrder);
@@ -384,6 +395,25 @@ router.post("/stageleft/objects", async (req, res): Promise<void> => {
     }).returning();
   });
   res.status(201).json(rowToObject(row!));
+});
+
+router.post("/stageleft/link-preview", async (req: Request, res: Response): Promise<void> => {
+  const parsed = GetLinkPreviewBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid link preview request." });
+    return;
+  }
+  try {
+    const imageUrl = await fetchLinkPreviewImage(parsed.data.url);
+    res.json({ imageUrl });
+  } catch (error) {
+    if (error instanceof InvalidPreviewUrlError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    req.log.warn({ errorType: error instanceof Error ? error.name : "UnknownError" }, "Link preview fetch failed");
+    res.status(502).json({ error: "The linked page could not be previewed." });
+  }
 });
 
 router.get("/stageleft/objects", async (req: Request, res: Response): Promise<void> => {

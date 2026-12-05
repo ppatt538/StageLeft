@@ -68,13 +68,9 @@ export const DeskObjectInputBucket = {
 } as const;
 
 /**
- * Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string.
+ * Arbitrary type-specific card data. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string.
  */
-export type DeskObjectInputPayload = {
-  /** @maxLength 200000 */
-  response?: string;
-  [key: string]: unknown;
- };
+export type DeskObjectInputPayload = { [key: string]: unknown };
 
 export interface DeskObjectInput {
   /**
@@ -96,7 +92,7 @@ export interface DeskObjectInput {
      * @nullable
      */
   notes?: string | null;
-  /** Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string. */
+  /** Arbitrary type-specific card data. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string. */
   payload?: DeskObjectInputPayload;
 }
 
@@ -127,11 +123,7 @@ export const DeskObjectUpdateStatus = {
 /**
  * Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits.
  */
-export type DeskObjectUpdatePayload = {
-  /** @maxLength 200000 */
-  response?: string;
-  [key: string]: unknown;
- };
+export type DeskObjectUpdatePayload = { [key: string]: unknown };
 
 export interface DeskObjectUpdate {
   /**
@@ -158,6 +150,16 @@ export interface DeskObjectUpdate {
   payload?: DeskObjectUpdatePayload;
   /** @nullable */
   snooze_until?: string | null;
+}
+
+export interface LinkPreviewInput {
+  /** @maxLength 2048 */
+  url: string;
+}
+
+export interface LinkPreview {
+  /** @nullable */
+  imageUrl: string | null;
 }
 
 export type DeskObjectPayload = { [key: string]: unknown };

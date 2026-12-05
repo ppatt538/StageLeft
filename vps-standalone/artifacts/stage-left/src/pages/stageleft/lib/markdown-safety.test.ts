@@ -41,3 +41,21 @@ test('the rich-text Markdown format round-trips formatting and uploaded images',
   const unsafeImage = manager.serialize(manager.parse('![unsafe](data:image/png;base64,AAAA)'));
   assert.equal(unsafeImage, 'unsafe');
 });
+
+test('Markdown tables remain editable and round-trip through the rich-text format', () => {
+  const markdown = [
+    '| Feature | Status |',
+    '| :--- | ---: |',
+    '| **Notes** | Ready |',
+    '| Images | Pending |',
+  ].join('\n');
+  const manager = new MarkdownManager({ extensions: richTextNoteExtensions });
+  const parsed = manager.parse(markdown);
+  assert.equal(parsed.content?.[0]?.type, 'table');
+  assert.equal(parsed.content?.[0]?.content?.[0]?.type, 'tableRow');
+  const output = manager.serialize(parsed);
+  assert.match(output, /\| Feature\s+\| Status\s+\|/);
+  assert.match(output, /\|\s*:-{3,}\s*\|\s*-{3,}:\s*\|/);
+  assert.match(output, /\| \*\*Notes\*\*\s+\| Ready\s+\|/);
+  assert.match(output, /\| Images\s+\| Pending\s+\|/);
+});

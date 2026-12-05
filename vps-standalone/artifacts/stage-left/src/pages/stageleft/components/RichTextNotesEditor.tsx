@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bold, Heading2, ImagePlus, IndentDecrease, IndentIncrease, Italic,
-  Link as LinkIcon, List, ListOrdered, Redo2, Underline as UnderlineIcon, Undo2,
+  Link as LinkIcon, List, ListOrdered, Redo2, Table2, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
@@ -9,6 +9,9 @@ import { cn } from '@/lib/utils';
 import { errorMessage, uploadDeskImage } from '../hooks/use-api';
 import { safeImageUrl, safeLinkUrl } from '../lib/markdown-safety';
 import { richTextNoteExtensions } from '../lib/rich-text-note-extensions';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface RichTextNotesEditorProps {
   value: string;
@@ -61,6 +64,7 @@ export function RichTextNotesEditor({
           'prose prose-sm max-w-none w-full bg-transparent p-3 text-sm text-foreground outline-none',
           'prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-foreground',
           'prose-strong:text-foreground prose-li:my-0.5 prose-a:text-primary prose-a:underline',
+          'prose-table:block prose-table:max-w-full prose-table:overflow-x-auto prose-th:text-foreground',
           'prose-img:my-3 prose-img:max-h-[420px] prose-img:rounded-lg prose-img:object-contain',
           'prose-blockquote:border-l-2 prose-blockquote:border-primary/30 prose-blockquote:text-muted-foreground',
           minHeightClass,
@@ -177,6 +181,8 @@ export function RichTextNotesEditor({
     </button>
   );
 
+  const inTable = !!editor?.isActive('table');
+
   // Reading these values makes the toolbar reflect the current cursor selection.
   void selectionVersion;
 
@@ -193,6 +199,51 @@ export function RichTextNotesEditor({
         {toolbarButton('outdent', 'Decrease indent', <IndentDecrease className="h-4 w-4" />, outdent)}
         {toolbarButton('indent', 'Increase indent', <IndentIncrease className="h-4 w-4" />, indent)}
         <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={cn(buttonClass, inTable && 'bg-background text-foreground shadow-sm')}
+              aria-label="Table actions"
+              title="Table actions"
+              aria-pressed={inTable}
+              disabled={!editor}
+              onMouseDown={keepEditorSelection}
+              data-testid={`button-${testIdPrefix}-table`}
+            >
+              <Table2 className="h-4 w-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52 rounded-xl">
+            <DropdownMenuItem
+              disabled={inTable}
+              onSelect={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+            >
+              Insert 3 × 3 table
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!inTable} onSelect={() => editor?.chain().focus().addRowAfter().run()}>
+              Add row below
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!inTable} onSelect={() => editor?.chain().focus().addColumnAfter().run()}>
+              Add column right
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!inTable} onSelect={() => editor?.chain().focus().deleteRow().run()}>
+              Delete current row
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!inTable} onSelect={() => editor?.chain().focus().deleteColumn().run()}>
+              Delete current column
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!inTable}
+              className="text-destructive focus:text-destructive focus:bg-destructive/10"
+              onSelect={() => editor?.chain().focus().deleteTable().run()}
+            >
+              Delete table
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {toolbarButton('link', 'Insert link', <LinkIcon className="h-4 w-4" />, addLink)}
         {toolbarButton('image', 'Insert image', <ImagePlus className="h-4 w-4" />, () => fileInputRef.current?.click())}
         {toolbarButton('image-link', 'Insert image from URL', <span className="text-[10px] font-semibold">URL</span>, addImageFromUrl)}

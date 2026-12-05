@@ -29,6 +29,6 @@ export interface DeskObjectInput {
      * @nullable
      */
   notes?: string | null;
-  /** Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string. */
+  /** Arbitrary type-specific card data. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string. */
   payload?: DeskObjectInputPayload;
 }

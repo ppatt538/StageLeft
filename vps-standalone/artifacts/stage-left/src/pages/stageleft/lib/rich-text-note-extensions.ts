@@ -1,4 +1,5 @@
 import Image from '@tiptap/extension-image';
+import { TableKit } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { safeImageUrl } from './markdown-safety';
@@ -24,5 +25,6 @@ const SafeImage = Image.extend({
 export const richTextNoteExtensions = [
   Markdown,
   StarterKit,
+  TableKit,
   SafeImage.configure({ inline: true, allowBase64: false }),
 ];

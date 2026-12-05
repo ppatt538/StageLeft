@@ -90,7 +90,12 @@ export function NewCardDialog({ open, onClose, defaultBucket, onCreated }: Props
     if (!title.trim()) return 'Give the card a title.';
     if ((type === 'reminder' || type === 'event') && !when) return type === 'event' ? 'Pick a start time.' : 'Pick when to be reminded.';
     if (type === 'link') {
-      try { new URL(url.trim()); } catch { return 'Enter a full URL, including https://'; }
+      try {
+        const parsed = new URL(url.trim());
+        if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+          return 'Enter a public web URL starting with http:// or https://';
+        }
+      } catch { return 'Enter a full URL, including https://'; }
     }
     if (type === 'media' && !media) return 'Upload an image first.';
     if (type === 'agent_task' && !notes.trim()) return 'Write the request for your agent.';

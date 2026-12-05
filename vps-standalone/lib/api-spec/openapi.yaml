@@ -131,6 +131,25 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DeskObject" }
+  /stageleft/link-preview:
+    post:
+      operationId: getLinkPreview
+      tags: [stageleft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkPreviewInput" }
+      responses:
+        "200":
+          description: Open Graph preview image, if the page provides one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkPreview" }
+        "400":
+          description: Invalid or unsupported URL.
+        "502":
+          description: The linked page could not be read safely.
   /stageleft/objects/reorder-today:
     put:
       operationId: reorderDeskObjects
@@ -368,10 +387,8 @@ components:
         notes: { type: [string, "null"], maxLength: 200000, description: "Markdown card content. For Agent Tasks this is the owner's Request." }
         payload:
           type: object
-          description: "Type-specific fields. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string."
+          description: "Arbitrary type-specific card data. Agent Tasks use response for the external agent's Markdown Response; omitted response defaults to an empty string."
           additionalProperties: true
-          properties:
-            response: { type: string, maxLength: 200000 }
     DeskObjectUpdate:
       type: object
       properties:
@@ -389,9 +406,17 @@ components:
           type: object
           description: "Shallow merged into the stored payload. Send only changed fields to preserve concurrent edits."
           additionalProperties: true
-          properties:
-            response: { type: string, maxLength: 200000 }
         snooze_until: { type: [string, "null"] }
+    LinkPreviewInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri, maxLength: 2048 }
+    LinkPreview:
+      type: object
+      required: [imageUrl]
+      properties:
+        imageUrl: { type: [string, "null"], format: uri }
     DeskObject:
       allOf:
         - { $ref: "#/components/schemas/DeskObjectInput" }

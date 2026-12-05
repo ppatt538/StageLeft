@@ -22,7 +22,7 @@ const listener = createServer();
 await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
 const port = listener.address().port;
 await new Promise((resolve) => listener.close(resolve));
-let child, uploadedMedia, output = "";
+let child, uploadedMedia, createdLinkId, output = "";
 try {
   await cp(path.join(root, "generated-artifacts/stageleft-vps"), temp, { recursive: true });
   child = spawn(process.execPath, [path.join(temp, "server/index.mjs")], {
@@ -65,6 +65,9 @@ try {
   }
   assert.equal((await request("/api/stageleft/objects")).status, 401);
   assert.equal((await request("/api/stageleft/uploads/not-public.png")).status, 401);
+  assert.equal((await request("/api/stageleft/link-preview", {
+    method: "POST", body: JSON.stringify({ url: "http://127.0.0.1/private" }),
+  })).status, 401);
   const login = await request("/api/stageleft/login", {
     method: "POST", body: JSON.stringify({ password: token }),
   });
@@ -75,6 +78,44 @@ try {
     const objects = await request("/api/stageleft/objects", { headers: { Cookie: cookie } });
     assert.equal(objects.status, 200);
     assert(Array.isArray(await objects.json()));
+    const link = await request("/api/stageleft/objects", {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: JSON.stringify({
+        title: "Release smoke link",
+        type: "link",
+        notes: "Keep this note.",
+        payload: { url: "https://example.org/page", summary: "Link summary" },
+      }),
+    });
+    assert.equal(link.status, 201, "Link creation should succeed");
+    const createdLink = await link.json();
+    createdLinkId = createdLink.id;
+    assert.equal(createdLink.title, "Release smoke link");
+    assert.equal(createdLink.notes, "Keep this note.");
+    assert.deepEqual(createdLink.payload, { url: "https://example.org/page", summary: "Link summary" });
+    const updatedLink = await request(`/api/stageleft/objects/${createdLinkId}`, {
+      method: "PATCH",
+      headers: { Cookie: cookie },
+      body: JSON.stringify({
+        title: "Updated smoke link",
+        notes: "**Updated** notes",
+        payload: { url: "https://example.org/updated" },
+      }),
+    });
+    assert.equal(updatedLink.status, 200);
+    const reopenedLink = await request(`/api/stageleft/objects/${createdLinkId}`, { headers: { Cookie: cookie } });
+    assert.equal(reopenedLink.status, 200);
+    const persistedLink = await reopenedLink.json();
+    assert.equal(persistedLink.title, "Updated smoke link");
+    assert.equal(persistedLink.notes, "**Updated** notes");
+    assert.deepEqual(persistedLink.payload, { url: "https://example.org/updated", summary: "Link summary" });
+    const linkPreview = await request("/api/stageleft/link-preview", {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ url: "http://127.0.0.1/private" }),
+    });
+    assert.equal(linkPreview.status, 400, "Private link preview targets must be rejected");
     const image = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZkAAAAASUVORK5CYII=",
       "base64",
@@ -103,7 +144,7 @@ try {
   }
   assert.equal((await request("/api/stageleft/objects", { headers: { Cookie: cookie } })).status, 401);
   assert.equal((await request(uploadedMedia.url, { headers: { Cookie: cookie } })).status, 401);
-  process.stdout.write("VPS release passed: standalone Node startup, frontend, login, private-route guards, database read, image upload/fetch and logout.\n");
+  process.stdout.write("VPS release passed: startup, login, link data round-trip, public-only link previews, image upload/fetch and logout.\n");
 } catch (error) {
   process.stderr.write(`${error.message}\n${output}\n`);
   process.exitCode = 1;
@@ -113,16 +154,22 @@ try {
     await Promise.race([new Promise((resolve) => child.once("exit", resolve)), delay(2000)]);
     if (child.exitCode === null) child.kill("SIGKILL");
   }
-  if (uploadedMedia?.id && uploadedMedia?.url) {
+  if ((uploadedMedia?.id && uploadedMedia?.url) || createdLinkId) {
     const client = new Client({ connectionString: process.env.DATABASE_URL });
     try {
       await client.connect();
-      // Delete only the media row created by this test, never existing user data.
-      await client.query("DELETE FROM daydesk_media WHERE id = $1 AND url = $2", [
-        uploadedMedia.id, uploadedMedia.url,
-      ]);
+      if (createdLinkId) {
+        // Delete only the uniquely identified card created by this test.
+        await client.query("DELETE FROM daydesk_objects WHERE id = $1", [createdLinkId]);
+      }
+      if (uploadedMedia?.id && uploadedMedia?.url) {
+        // Delete only the media row created by this test, never existing user data.
+        await client.query("DELETE FROM daydesk_media WHERE id = $1 AND url = $2", [
+          uploadedMedia.id, uploadedMedia.url,
+        ]);
+      }
     } catch {
-      process.stderr.write("Failed to clean up the smoke test's image metadata.\n");
+      process.stderr.write("Failed to clean up the smoke test's temporary records.\n");
       process.exitCode = 1;
     } finally {
       await client.end();

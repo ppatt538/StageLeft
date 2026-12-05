@@ -148,6 +148,7 @@ test("all private route categories reject unauthenticated requests", async () =>
   await harness(async ({ request }) => {
     const paths = [
       ["GET", "/objects"], ["POST", "/objects"], ["PATCH", "/objects/test"], ["DELETE", "/objects/test"],
+      ["POST", "/link-preview"],
       ["PUT", "/objects/reorder-today"], ["GET", "/messages"], ["POST", "/chat"], ["POST", "/upload"],
       ["GET", "/uploads/test.png"], ["POST", "/undo/test"], ["GET", "/tokens"], ["POST", "/tokens"], ["DELETE", "/tokens/test"],
     ];
