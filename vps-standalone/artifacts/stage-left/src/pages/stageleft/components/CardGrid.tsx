@@ -20,7 +20,7 @@ export function CardGrid({ cards, onCardClick, onUpdateCard, onCardAction }: Car
       {cards.map((card) => {
         const props = {
           card,
-          onClick: () => onCardClick(card.id),
+          onClick: card.type === 'checklist' ? undefined : () => onCardClick(card.id),
           onUpdate: onUpdateCard,
           onCardAction: (action: string) => onCardAction?.(card.id, action),
           className: 'break-inside-avoid mb-4',

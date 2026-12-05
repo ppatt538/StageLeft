@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { X, Archive, Pin, Trash2, Sun, Loader2, AlertCircle, Check, Save, Terminal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DaydeskObject } from '../types';
+import { CardWindow } from './CardWindow';
 import { MarkdownNotesEditor } from './MarkdownNotesEditor';
 import { MarkdownContent } from './MarkdownContent';
 import { errorMessage } from '../hooks/use-api';
@@ -184,25 +184,7 @@ export function AgentTaskDetail({ card, isOpen, onClose, onPatchCard, registerBe
   const pinned = card.priority >= 1;
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            key="agent-detail-backdrop"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/20 backdrop-blur-[2px] z-50 hidden md:block"
-            onClick={() => { void tryClose(); }}
-          />
-          <motion.div
-            key="agent-detail-panel"
-            initial={{ x: '100%', opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '100%', opacity: 0 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 220 }}
-            className="fixed top-0 right-0 bottom-0 w-full md:w-[520px] bg-background border-l border-border shadow-2xl z-50 flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-label="Agent Tasks"
-            data-testid="panel-agent-task"
-          >
+    <CardWindow open={isOpen} onClose={() => { void tryClose(); }} ariaLabel="Agent Tasks" testId="panel-agent-task">
             <div className="flex items-center justify-between px-5 py-3 border-b border-border/50 flex-shrink-0">
               <div className="flex gap-1">
                 {card.bucket !== 'today' && (
@@ -235,7 +217,7 @@ export function AgentTaskDetail({ card, isOpen, onClose, onPatchCard, registerBe
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 md:flex-none">
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">
@@ -348,10 +330,7 @@ export function AgentTaskDetail({ card, isOpen, onClose, onPatchCard, registerBe
                 </div>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </CardWindow>
   );
 }
 

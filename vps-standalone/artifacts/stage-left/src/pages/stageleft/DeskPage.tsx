@@ -279,7 +279,9 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
                   onCardClick={(id) => { void selectCard(id); }}
                   onUpdateCard={handleUpdateCard}
                   onCardAction={(cardId, action) => {
-                    if (action === 'move-today') {
+                    if (action === 'edit') {
+                      void selectCard(cardId);
+                    } else if (action === 'move-today') {
                       void sendCardUpdate(cardId, { bucket: 'today' }).catch(() => undefined);
                     } else if (action === 'archive') {
                       void sendCardUpdate(cardId, { bucket: 'archive' }).catch(() => undefined);

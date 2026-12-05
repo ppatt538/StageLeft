@@ -141,6 +141,7 @@ function SwipeableCard({
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (card.type === 'checklist') return;
     longPressFired.current = false;
     longPressTimer.current = setTimeout(() => { longPressFired.current = true; onOpenCard?.(card); }, 520);
   };

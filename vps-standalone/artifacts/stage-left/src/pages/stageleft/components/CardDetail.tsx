@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { DaydeskObject } from '../types';
 import { X, Archive, Pin, Trash2, Plus, GripVertical, Sun, Loader2, AlertCircle, Check } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { MarkdownNotesEditor } from './MarkdownNotesEditor';
+import { CardWindow } from './CardWindow';
 import { createSerialSaver, type SaveStatus } from '../lib/serial-saver';
 import { resolveNoteText } from '../lib/markdown-safety';
 import { AgentTaskDetail, type BeforeLeaveRegistrar } from './AgentTaskDetail';
@@ -241,21 +241,7 @@ export function StandardCardDetail({ card, isOpen, onClose, onUpdateCard }: Card
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            key="card-detail-backdrop"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/20 backdrop-blur-[2px] z-50 hidden md:block"
-            onClick={saveAndClose}
-          />
-          <motion.div
-            initial={{ x: '100%', opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '100%', opacity: 0 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 220 }}
-            className="fixed top-0 right-0 bottom-0 w-full md:w-[460px] bg-background border-l border-border shadow-2xl z-50 flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
+    <CardWindow open={isOpen} onClose={saveAndClose} ariaLabel={`Edit ${draft.type}`}>
             {/* Toolbar */}
             <div className="flex items-center justify-between px-5 py-3 border-b border-border/50 flex-shrink-0">
               <div className="flex gap-1">
@@ -289,7 +275,7 @@ export function StandardCardDetail({ card, isOpen, onClose, onUpdateCard }: Card
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto p-6">
+              <div className="min-h-0 flex-1 overflow-y-auto p-6 md:flex-none">
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">{draft.type}</div>
@@ -413,10 +399,7 @@ export function StandardCardDetail({ card, isOpen, onClose, onUpdateCard }: Card
                 </div>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    </CardWindow>
   );
 }
 

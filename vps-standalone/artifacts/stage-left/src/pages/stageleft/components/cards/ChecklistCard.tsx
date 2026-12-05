@@ -28,7 +28,8 @@ export function ChecklistCard({ card, onClick, onUpdate, onCardAction, className
   return (
     <div
       className={cn(
-        'bg-card rounded-2xl shadow-sm border border-border overflow-hidden flex flex-col transition-all hover:shadow-md cursor-pointer',
+        'bg-card rounded-2xl shadow-sm border border-border overflow-hidden flex flex-col transition-all hover:shadow-md',
+        onClick && 'cursor-pointer',
         className,
       )}
       onClick={onClick}
@@ -40,6 +41,7 @@ export function ChecklistCard({ card, onClick, onUpdate, onCardAction, className
           label="Checklist"
           bucket={card.bucket}
           onAction={(action) => onCardAction?.(action)}
+          allowEdit
         />
       )}
 

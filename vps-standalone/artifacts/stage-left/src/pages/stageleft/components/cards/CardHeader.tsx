@@ -1,5 +1,5 @@
 import React from 'react';
-import { MoreHorizontal, Sun } from 'lucide-react';
+import { MoreHorizontal, Pencil, Sun } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +13,11 @@ interface CardHeaderProps {
   icon: React.ReactNode;
   label: string;
   bucket?: string;
-  onAction: (action: 'archive' | 'pin' | 'delete' | 'move-today') => void;
+  onAction: (action: 'archive' | 'pin' | 'delete' | 'move-today' | 'edit') => void;
+  allowEdit?: boolean;
 }
 
-export function CardHeader({ title, icon, label, bucket, onAction }: CardHeaderProps) {
+export function CardHeader({ title, icon, label, bucket, onAction, allowEdit = false }: CardHeaderProps) {
   const showMoveToToday = bucket === 'week' || bucket === 'archive';
 
   return (
@@ -42,6 +43,15 @@ export function CardHeader({ title, icon, label, bucket, onAction }: CardHeaderP
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44 rounded-xl">
+          {allowEdit && (
+            <>
+              <DropdownMenuItem className="gap-2" onClick={(e) => { e.stopPropagation(); onAction('edit'); }}>
+                <Pencil className="w-3.5 h-3.5" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {showMoveToToday && (
             <>
               <DropdownMenuItem
