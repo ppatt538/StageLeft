@@ -2,8 +2,10 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
 import rehypeSanitize from 'rehype-sanitize';
+import rehypeRaw from 'rehype-raw';
 import { cn } from '@/lib/utils';
 import { safeImageUrl, safeLinkUrl } from '../lib/markdown-safety';
+import { markdownSanitizeSchema } from '../lib/markdown-sanitize-schema';
 
 interface MarkdownContentProps {
   children: string;
@@ -12,8 +14,8 @@ interface MarkdownContentProps {
 }
 
 /**
- * Safe Markdown: no raw HTML (skipHtml + sanitize), links limited to
- * https/http/mailto, images limited to external https. Link clicks never
+ * Safe Markdown: raw HTML is parsed then sanitized, links limited to
+ * https/http/mailto, images limited to HTTPS or the server's upload route. Link clicks never
  * bubble to the surrounding card.
  */
 export function MarkdownContent({ children, className, compact = false }: MarkdownContentProps) {
@@ -34,9 +36,8 @@ export function MarkdownContent({ children, className, compact = false }: Markdo
       )}
     >
       <ReactMarkdown
-        skipHtml
         remarkPlugins={[remarkGfm, remarkBreaks]}
-        rehypePlugins={[rehypeSanitize]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema]]}
         urlTransform={(url, key) => {
           if (key === 'src') return safeImageUrl(url) ?? '';
           if (key === 'href') return safeLinkUrl(url) ?? '';

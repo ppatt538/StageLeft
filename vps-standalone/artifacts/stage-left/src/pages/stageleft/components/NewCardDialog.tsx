@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { createDeskObject, uploadDeskImage, errorMessage } from '../hooks/use-api';
+import { MarkdownNotesEditor } from './MarkdownNotesEditor';
 import type { ObjectBucket } from '../types';
 
 type NewType = 'note' | 'checklist' | 'reminder' | 'event' | 'link' | 'media' | 'agent_task';
@@ -259,8 +260,16 @@ export function NewCardDialog({ open, onClose, defaultBucket, onCreated }: Props
           {type === 'agent_task' ? (
             <div className="flex flex-col gap-2">
               <div>
-                <label className={label} htmlFor="nc-notes">Request (Markdown)</label>
-                <textarea id="nc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={6} placeholder="What should your agent do? Context, constraints, what done looks like." className={cn(field, 'h-auto py-2 resize-y font-mono text-[13px]')} data-testid="input-request" />
+                <label className={label}>Request</label>
+                <MarkdownNotesEditor
+                  value={notes}
+                  onChange={setNotes}
+                  onBlur={() => undefined}
+                  minHeightClass="min-h-[140px]"
+                  placeholder="What should your agent do? Context, constraints, what done looks like."
+                  testIdPrefix="request"
+                  ariaLabel="Agent task request"
+                />
               </div>
               <div className="rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5" data-testid="text-new-response-placeholder">
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Response</span>
@@ -269,8 +278,16 @@ export function NewCardDialog({ open, onClose, defaultBucket, onCreated }: Props
             </div>
           ) : (
             <div>
-              <label className={label} htmlFor="nc-notes">Notes (optional, Markdown)</label>
-              <textarea id="nc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={cn(field, 'h-auto py-2 resize-y')} data-testid="input-notes" />
+              <label className={label}>Notes (optional)</label>
+              <MarkdownNotesEditor
+                value={notes}
+                onChange={setNotes}
+                onBlur={() => undefined}
+                minHeightClass="min-h-[100px]"
+                placeholder="Add notes..."
+                testIdPrefix="new-note"
+                ariaLabel="New note"
+              />
             </div>
           )}
 
