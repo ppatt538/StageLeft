@@ -53,7 +53,7 @@ if (process.env.STAGELEFT_PUBLIC_DIR) {
   }));
   app.get("/{*path}", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    res.sendFile(path.join(publicDir, "index.html"));
+    res.sendFile("index.html", { root: publicDir });
   });
 }
 

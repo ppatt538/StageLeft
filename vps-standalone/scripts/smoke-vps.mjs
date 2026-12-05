@@ -52,9 +52,11 @@ try {
     await delay(50);
   }
   assert(ready, "Release server did not become ready");
-  const page = await request("/");
-  assert.equal(page.status, 200);
-  assert.match(await page.text(), /Stage/i);
+  for (const route of ["/", "/__smoke_spa_route"]) {
+    const page = await request(route);
+    assert.equal(page.status, 200, `Frontend route ${route} should return the SPA shell`);
+    assert.match(await page.text(), /Stage/i);
+  }
   assert.equal((await request("/api/stageleft/objects")).status, 401);
   assert.equal((await request("/api/stageleft/uploads/not-public.png")).status, 401);
   const login = await request("/api/stageleft/login", {
