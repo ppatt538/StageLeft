@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { randomBytes, createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,14 +11,18 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const temp = await mkdtemp(path.join(os.tmpdir(), "stageleft-release-test-"));
+// Hidden release directories must work too (Express rejects hidden ancestors
+// when sendFile receives an absolute filename without an explicit root).
+const temp = await mkdtemp(path.join(os.tmpdir(), ".stageleft-release-test-"));
+// Only the test harness uses workspace dependencies; the release runs isolated.
+const { Client } = createRequire(path.join(root, "lib/db/package.json"))("pg");
 const token = randomBytes(32).toString("base64url");
 const origin = "https://stageleft.test";
 const listener = createServer();
 await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
 const port = listener.address().port;
 await new Promise((resolve) => listener.close(resolve));
-let child, output = "";
+let child, uploadedMedia, output = "";
 try {
   await cp(path.join(root, "generated-artifacts/stageleft-vps"), temp, { recursive: true });
   child = spawn(process.execPath, [path.join(temp, "server/index.mjs")], {
@@ -39,7 +44,8 @@ try {
     ...options,
     headers: {
       Host: "stageleft.test", Origin: origin, "X-Forwarded-Proto": "https",
-      "Content-Type": "application/json", ...options.headers,
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...options.headers,
     },
   });
   let ready = false;
@@ -69,12 +75,35 @@ try {
     const objects = await request("/api/stageleft/objects", { headers: { Cookie: cookie } });
     assert.equal(objects.status, 200);
     assert(Array.isArray(await objects.json()));
+    const image = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZkAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const form = new FormData();
+    form.append("file", new Blob([image], { type: "image/png" }), "release-smoke.png");
+    const upload = await request("/api/stageleft/upload", {
+      method: "POST", headers: { Cookie: cookie }, body: form,
+    });
+    assert.equal(upload.status, 200, "Authenticated image upload should succeed");
+    uploadedMedia = await upload.json();
+    assert.match(uploadedMedia.id, /^[a-f0-9-]{36}$/);
+    assert.match(uploadedMedia.url, /^\/api\/stageleft\/uploads\/[a-f0-9-]{36}\.png$/);
+    assert.equal((await request(uploadedMedia.url)).status, 401, "Images must remain private");
+    const fetched = await request(uploadedMedia.url, { headers: { Cookie: cookie } });
+    assert.equal(fetched.status, 200, "Authenticated uploaded image fetch should succeed");
+    assert.match(fetched.headers.get("content-type") ?? "", /^image\/png\b/);
+    assert.equal(fetched.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(Buffer.from(await fetched.arrayBuffer()), image, "Image bytes must round-trip unchanged");
+    assert.equal((await request("/api/stageleft/uploads/00000000-0000-0000-0000-000000000000.png", {
+      headers: { Cookie: cookie },
+    })).status, 404, "Missing images should return 404");
   } finally {
     const logout = await request("/api/stageleft/logout", { method: "POST", headers: { Cookie: cookie } });
     assert.equal(logout.status, 204);
   }
   assert.equal((await request("/api/stageleft/objects", { headers: { Cookie: cookie } })).status, 401);
-  process.stdout.write("VPS release passed: standalone Node startup, frontend, login, private-route guards, database read and logout.\n");
+  assert.equal((await request(uploadedMedia.url, { headers: { Cookie: cookie } })).status, 401);
+  process.stdout.write("VPS release passed: standalone Node startup, frontend, login, private-route guards, database read, image upload/fetch and logout.\n");
 } catch (error) {
   process.stderr.write(`${error.message}\n${output}\n`);
   process.exitCode = 1;
@@ -83,6 +112,21 @@ try {
     child.kill("SIGTERM");
     await Promise.race([new Promise((resolve) => child.once("exit", resolve)), delay(2000)]);
     if (child.exitCode === null) child.kill("SIGKILL");
+  }
+  if (uploadedMedia?.id && uploadedMedia?.url) {
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    try {
+      await client.connect();
+      // Delete only the media row created by this test, never existing user data.
+      await client.query("DELETE FROM daydesk_media WHERE id = $1 AND url = $2", [
+        uploadedMedia.id, uploadedMedia.url,
+      ]);
+    } catch {
+      process.stderr.write("Failed to clean up the smoke test's image metadata.\n");
+      process.exitCode = 1;
+    } finally {
+      await client.end();
+    }
   }
   await rm(temp, { recursive: true, force: true });
 }

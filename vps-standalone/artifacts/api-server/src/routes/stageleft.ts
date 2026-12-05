@@ -763,7 +763,7 @@ router.get("/stageleft/uploads/:filename", (req: Request<{ filename: string }>, 
   const filePath = path.join(UPLOAD_DIR, filename);
   if (!fs.existsSync(filePath)) { res.status(404).json({ error: "Not found" }); return; }
   res.setHeader("Cache-Control", "private, no-store");
-  res.sendFile(path.resolve(filePath));
+  res.sendFile(filename, { root: path.resolve(UPLOAD_DIR) });
 });
 
 // ─── Undo ─────────────────────────────────────────────────────────────────────
