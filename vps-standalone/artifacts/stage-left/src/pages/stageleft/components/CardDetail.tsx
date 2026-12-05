@@ -275,7 +275,7 @@ export function StandardCardDetail({ card, isOpen, onClose, onUpdateCard }: Card
             </div>
 
             {/* Content */}
-              <div className="min-h-0 flex-1 overflow-y-auto p-6 md:flex-none">
+              <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain p-6 [-webkit-overflow-scrolling:touch]" data-testid="card-scroll-content">
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">{draft.type}</div>

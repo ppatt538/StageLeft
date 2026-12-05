@@ -337,7 +337,7 @@ export function CardList({
       onPointerCancel={finishPointerReorder}
     >
       {displayCards.map((card, index) => (
-        <div key={card.id} data-reorder-row>
+        <div key={card.id} data-reorder-row data-bucket-swipe-ignore>
         <SwipeableCard
           card={card}
           isExpanded={expandedId === card.id}

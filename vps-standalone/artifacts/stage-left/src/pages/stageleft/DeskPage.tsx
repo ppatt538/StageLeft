@@ -28,6 +28,7 @@ import type { DeskSession } from '@workspace/api-client-react';
 import { NewCardDialog } from './components/NewCardDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { errorMessage } from './hooks/use-api';
+import { useBucketSwipe } from './hooks/use-bucket-swipe';
 
 const EMPTY_STATES: Record<ObjectBucket, { icon: React.ReactNode; heading: string; sub: string }> = {
   today: {
@@ -197,6 +198,9 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
     setSearchQuery('');
   }, []);
 
+  const bucketSwipe = useBucketSwipe(activeTab, handleTabChange,
+    !selectedCardId && !newCardOpen && !settingsOpen && !historyOpen && !apiTokensOpen);
+
   const handleOpenCardFromHistory = useCallback((id: string) => {
     void selectCard(id).then((ok) => { if (ok) setHistoryOpen(false); });
   }, [selectCard]);
@@ -225,6 +229,8 @@ export function DeskPage({ session, onSignOut }: { session: DeskSession; onSignO
       />
 
       <main
+        {...bucketSwipe}
+        data-testid="bucket-swipe-background"
         className={`flex-1 flex flex-col w-full max-w-[1400px] mx-auto pb-32 transition-all duration-300${agendaOpen ? ' md:pr-[300px]' : ''}`}
       >
         <TabBar activeTab={activeTab} onTabChange={handleTabChange} counts={counts} />

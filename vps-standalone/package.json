@@ -11,6 +11,7 @@
     "test:markdown": "pnpm --filter @workspace/scripts exec tsx --test ../artifacts/stage-left/src/pages/stageleft/lib/markdown-safety.test.ts",
     "test:agent-tasks": "pnpm --filter @workspace/scripts exec tsx --test ../artifacts/api-server/tests/agent-tasks.test.ts ../artifacts/stage-left/src/pages/stageleft/lib/agent-task-draft.test.ts",
     "test:link-preview": "pnpm --filter @workspace/scripts exec tsx --test ../artifacts/api-server/tests/link-preview.test.ts",
+    "test:touch-navigation": "pnpm --filter @workspace/scripts exec tsx --test ../artifacts/stage-left/src/pages/stageleft/lib/bucket-swipe.test.ts",
     "build:vps": "node scripts/build-vps.mjs",
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",

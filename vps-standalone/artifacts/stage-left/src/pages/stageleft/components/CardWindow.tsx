@@ -13,6 +13,27 @@ interface CardWindowProps {
 export function CardWindow({ open, onClose, ariaLabel, children, testId }: CardWindowProps) {
   useEffect(() => {
     if (!open) return;
+    // Lock the background on iOS too, without losing the desk's scroll position.
+    const body = document.body;
+    const saved = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+    };
+    const scrollY = window.scrollY;
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    return () => {
+      Object.assign(body.style, saved);
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };

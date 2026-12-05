@@ -217,7 +217,7 @@ export function AgentTaskDetail({ card, isOpen, onClose, onPatchCard, registerBe
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-6 md:flex-none">
+            <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain p-6 [-webkit-overflow-scrolling:touch]" data-testid="card-scroll-content">
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">

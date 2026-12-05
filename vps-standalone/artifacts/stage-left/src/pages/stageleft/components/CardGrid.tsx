@@ -26,7 +26,7 @@ export function CardGrid({ cards, onCardClick, onUpdateCard, onCardAction }: Car
           className: 'break-inside-avoid mb-4',
         };
 
-        switch (card.type) {
+        const content = (() => { switch (card.type) {
           case 'checklist':
             return <ChecklistCard key={card.id} {...props} />;
           case 'note':
@@ -43,7 +43,8 @@ export function CardGrid({ cards, onCardClick, onUpdateCard, onCardAction }: Car
             return <AgentTaskCard key={card.id} {...props} />;
           default:
             return <NoteCard key={card.id} {...props} />;
-        }
+        } })();
+        return <div key={card.id} className="break-inside-avoid" data-bucket-swipe-ignore>{content}</div>;
       })}
     </div>
   );
